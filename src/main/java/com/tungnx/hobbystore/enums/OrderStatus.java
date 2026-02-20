@@ -1,0 +1,12 @@
+package com.tungnx.hobbystore.enums;
+
+public enum OrderStatus {
+    PENDING,
+    CONFIRMED,
+    PURCHASING_JP,
+    SHIPPING_JP_VN,
+    WAREHOUSE_VN,
+    SHIPPING_USER,
+    COMPLETED,
+    CANCELLED
+}

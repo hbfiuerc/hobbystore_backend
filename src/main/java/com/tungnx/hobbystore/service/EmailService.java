@@ -1,0 +1,68 @@
+package com.tungnx.hobbystore.service;
+
+import com.tungnx.hobbystore.entity.Order;
+import com.tungnx.hobbystore.entity.OrderItem;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Service;
+
+@Service
+public class EmailService {
+
+    @Autowired
+    private JavaMailSender mailSender;
+
+    // @Async: Chạy method này ở một luồng (thread) riêng biệt.
+    // API đặt hàng sẽ không bị block bởi việc gửi mail.
+    @Async
+    public void sendOrderConfirmation(String toEmail, Order order) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            // true = multipart (cho phép gửi HTML, đính kèm file)
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            
+            helper.setFrom("noreply@hobbystore.com");
+            helper.setTo(toEmail);
+            
+            // Tiêu đề song ngữ Việt - Nhật
+            helper.setSubject("Xác nhận đơn hàng / ご注文の確認 #" + order.getId());
+
+            // Tạo nội dung HTML
+            StringBuilder htmlContent = new StringBuilder();
+            htmlContent.append("<html><body>");
+            htmlContent.append("<h2>Cảm ơn bạn đã đặt hàng tại Japanese Hobby Store!</h2>");
+            htmlContent.append("<h3>ご注文ありがとうございます (Cảm ơn quý khách)</h3>");
+            htmlContent.append("<p>Mã đơn hàng: <b>#").append(order.getId()).append("</b></p>");
+            htmlContent.append("<p>Tổng tiền: <b style='color:red;'>").append(order.getFinalAmount()).append(" VND</b></p>");
+            
+            htmlContent.append("<table border='1' cellpadding='5' style='border-collapse: collapse;'>");
+            htmlContent.append("<tr><th>Sản phẩm</th><th>Số lượng</th><th>Giá</th></tr>");
+            
+            for (OrderItem item : order.getItems()) {
+                htmlContent.append("<tr>");
+                htmlContent.append("<td>").append(item.getProductNameSnapshot()).append("</td>");
+                htmlContent.append("<td>").append(item.getQuantity()).append("</td>");
+                htmlContent.append("<td>").append(item.getPriceAtPurchase()).append("</td>");
+                htmlContent.append("</tr>");
+            }
+            htmlContent.append("</table>");
+            
+            htmlContent.append("<br/><p>Chúng tôi sẽ sớm liên hệ để giao hàng.</p>");
+            htmlContent.append("<p><i>Hàng Pre-order sẽ được cập nhật trạng thái khi về kho Việt Nam.</i></p>");
+            htmlContent.append("</body></html>");
+
+            helper.setText(htmlContent.toString(), true); // true = gửi dưới dạng HTML
+
+            mailSender.send(message);
+            System.out.println("Email sent successfully to " + toEmail);
+
+        } catch (MessagingException e) {
+            System.err.println("Failed to send email: " + e.getMessage());
+            // Trong thực tế, bạn nên log lỗi này vào file log để debug
+        }
+    }
+}
