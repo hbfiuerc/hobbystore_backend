@@ -77,27 +77,36 @@ public class ProductService {
         return map;
     }
 
+    // public List<Map<String, Object>> getAllProducts(String langCode) {
+    //     List<Product> products = productRepository.findAll();
+
+    //     // Convert Product Entity thành JSON object đơn giản chỉ chứa ngôn ngữ cần thiết
+    //     return products.stream().map(p -> {
+    //         // 1. Tìm bản dịch phù hợp
+    //         ProductTranslation translation = p.getTranslations().stream()
+    //                 .filter(t -> t.getId().getLanguageCode().equals(langCode))
+    //                 .findFirst()
+    //                 .orElse(p.getTranslations().isEmpty() ? null : p.getTranslations().iterator().next());
+
+    //         // 2. Tạo Map (Dùng HashMap để tránh lỗi nếu có giá trị null)
+    //         Map<String, Object> map = new HashMap<>();
+    //         map.put("id", p.getId());
+    //         map.put("sku", p.getSku());
+    //         map.put("price_vnd", p.getPriceVnd());
+    //         map.put("name", translation != null ? translation.getName() : "No Name");
+    //         map.put("description", translation != null ? translation.getDescription() : "");
+            
+    //         return map;
+    //     }).collect(Collectors.toList());
+    // }
     public List<Map<String, Object>> getAllProducts(String langCode) {
+        // 1. Lấy tất cả sản phẩm từ DB
         List<Product> products = productRepository.findAll();
 
-        // Convert Product Entity thành JSON object đơn giản chỉ chứa ngôn ngữ cần thiết
-        return products.stream().map(p -> {
-            // 1. Tìm bản dịch phù hợp
-            ProductTranslation translation = p.getTranslations().stream()
-                    .filter(t -> t.getId().getLanguageCode().equals(langCode))
-                    .findFirst()
-                    .orElse(p.getTranslations().isEmpty() ? null : p.getTranslations().iterator().next());
-
-            // 2. Tạo Map (Dùng HashMap để tránh lỗi nếu có giá trị null)
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", p.getId());
-            map.put("sku", p.getSku());
-            map.put("price_vnd", p.getPriceVnd());
-            map.put("name", translation != null ? translation.getName() : "No Name");
-            map.put("description", translation != null ? translation.getDescription() : "");
-            
-            return map;
-        }).collect(Collectors.toList());
+        // 2. Dùng Stream API để convert từng Product thành Map xịn xò (có đủ Thumbnail)
+        return products.stream()
+                .map(p -> convertToMap(p, langCode)) // <--- GỌI LẠI HÀM CONVERT TẠI ĐÂY
+                .collect(Collectors.toList());
     }
 
     //hàm tìm kiếm kết hợp

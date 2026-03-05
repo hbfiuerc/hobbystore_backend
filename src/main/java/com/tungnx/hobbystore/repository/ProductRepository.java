@@ -1,10 +1,16 @@
 package com.tungnx.hobbystore.repository;
 
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.tungnx.hobbystore.entity.Product;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
     // Tìm tất cả sản phẩm
+    @Query("SELECT p FROM Product p JOIN p.translations t WHERE t.id.languageCode = :lang AND LOWER(t.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+    List<Product> searchProducts(@Param("keyword") String keyword, @Param("lang") String lang);
 }

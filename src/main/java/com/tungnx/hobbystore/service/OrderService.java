@@ -179,7 +179,7 @@ public class OrderService {
             itemDto.setPrice(item.getPriceAtPurchase());
             itemDto.setSubTotal(item.getPriceAtPurchase().multiply(BigDecimal.valueOf(item.getQuantity())));
             return itemDto;
-        }).toList(); // Java 16+ dùng .toList(), thấp hơn dùng .collect(Collectors.toList())
+        }).toList(); 
 
         dto.setItems(itemDTOs);
         return dto;

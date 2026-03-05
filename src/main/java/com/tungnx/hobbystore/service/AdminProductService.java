@@ -1,12 +1,8 @@
 package com.tungnx.hobbystore.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 
 import com.tungnx.hobbystore.dto.ProductRequestDTO;
 import com.tungnx.hobbystore.entity.Product;
@@ -71,11 +67,65 @@ public class AdminProductService {
         productRepository.deleteById(id); // Cascade Type ALL sẽ tự xóa translation và image
     }
 
-    // API Sửa sản phẩm: PUT /api/admin/products/{id}
-    @PutMapping("/{id}")
-    public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody ProductRequestDTO request) {
-        // Logic gọi Service để update (Bạn hãy tự bổ sung logic này vào Service nhé)
-        // adminProductService.updateProduct(id, request);
-        return ResponseEntity.ok("Cập nhật thành công (Demo)"); 
+    // THÊM HÀM NÀY VÀO TRONG AdminProductService.java
+    @Transactional
+    public Product updateProduct(Long id, ProductRequestDTO request) {
+        // 1. Tìm sản phẩm cũ trong Database
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm có ID: " + id));
+
+        // 2. Cập nhật thông tin cơ bản
+        product.setSku(request.getSku());
+        product.setPriceJpy(request.getPriceJpy());
+        product.setPriceVnd(request.getPriceVnd());
+        product.setStockQuantity(request.getStockQuantity());
+        
+        // Tự động tính trạng thái dựa trên số lượng kho (vì Frontend không gửi status)
+        if (request.getStockQuantity() > 0) {
+            product.setStatus(ProductStatus.IN_STOCK);
+        } else {
+            product.setStatus(ProductStatus.OUT_OF_STOCK);
+        }
+
+        Product savedProduct = productRepository.save(product);
+
+        // 3. Cập nhật Đa ngôn ngữ (Translations)
+        if (request.getTranslations() != null) {
+            for (ProductRequestDTO.TranslationRequest t : request.getTranslations()) {
+                ProductTranslationKey key = new ProductTranslationKey(savedProduct.getId(), t.getLanguageCode());
+                
+                // Tìm xem ngôn ngữ này đã có chưa, nếu chưa có thì tạo mới
+                ProductTranslation pt = translationRepository.findById(key)
+                        .orElse(new ProductTranslation());
+                
+                pt.setId(key);
+                pt.setProduct(savedProduct);
+                pt.setName(t.getName());
+                pt.setDescription(t.getDescription());
+                
+                translationRepository.save(pt);
+            }
+        }
+
+        // 4. Cập nhật Hình ảnh
+        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+            // Xóa các ảnh cũ (nếu có) để tránh bị rác dữ liệu
+            if (product.getImages() != null && !product.getImages().isEmpty()) {
+                imageRepository.deleteAll(product.getImages());
+                product.getImages().clear();
+            }
+            
+            // Lưu ảnh mới
+            for (String url : request.getImageUrls()) {
+                ProductImage img = new ProductImage();
+                img.setProduct(savedProduct);
+                img.setImageUrl(url);
+                img.setIsThumbnail(true); // Đặt làm ảnh chính
+                imageRepository.save(img);
+            }
+        }
+
+        return savedProduct;
     }
+    
 }
