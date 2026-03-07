@@ -1,5 +1,6 @@
 package com.tungnx.hobbystore.controller;
 
+import java.math.BigDecimal;
 import java.time.Year;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.tungnx.hobbystore.dto.OrderStatusUpdateDTO;
 import com.tungnx.hobbystore.dto.ProductRequestDTO;
+import com.tungnx.hobbystore.dto.stats.MonthlyRevenue;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
@@ -72,28 +74,45 @@ public class AdminController {
         return ResponseEntity.ok(orderService.updateOrderStatus(id, request.getStatus()));
     }
 
+    // API Thống kê tổng quan: GET /api/admin/stats
     @GetMapping("/stats")
-    public ResponseEntity<?> getDashboardStats() {
+    public ResponseEntity<?> getDashboardStatsOverview() {
         Map<String, Object> response = new HashMap<>();
 
-        // 1. Các con số tổng quan
-        response.put("totalRevenue", orderRepository.sumTotalRevenue()); // Cần viết hàm này trong Repo
+        // 1. Các con số tổng quan (Thực tế từ Database)
+        BigDecimal totalRevenue = orderRepository.sumTotalRevenue();
+        response.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
         response.put("totalOrders", orderRepository.count());
         response.put("totalProducts", productRepository.count());
         response.put("totalUsers", userRepository.count());
 
-        // 2. Dữ liệu biểu đồ (Doanh thu 6 tháng gần nhất)
-        // Đây là ví dụ trả về dữ liệu tĩnh để demo biểu đồ. 
-        // Nếu muốn xịn, bạn phải viết Query GROUP BY MONTH trong SQL.
-        List<Map<String, Object>> monthlyRevenue = List.of(
-            Map.of("month", "T10", "revenue", 15000000),
-            Map.of("month", "T11", "revenue", 22000000),
-            Map.of("month", "T12", "revenue", 35000000),
-            Map.of("month", "T01", "revenue", 12500000), // Tháng hiện tại
-            Map.of("month", "T02", "revenue", 0)
-        );
-        response.put("chartData", monthlyRevenue);
+        // 2. Dữ liệu biểu đồ (Doanh thu các tháng trong năm hiện tại)
+        int currentYear = Year.now().getValue();
+        List<MonthlyRevenue> revenueData = orderRepository.getMonthlyRevenue(currentYear);
 
+        // Map dữ liệu từ Interface (MonthlyRevenue) sang List<Map> cho Frontend dễ đọc
+        List<Map<String, Object>> chartData = new java.util.ArrayList<>();
+        
+        // Tạo sẵn mảng 12 tháng (từ tháng 1 đến 12) với doanh thu ban đầu là 0
+        for (int i = 1; i <= 12; i++) {
+            Map<String, Object> monthData = new HashMap<>();
+            monthData.put("month", "T" + String.format("%02d", i)); // Tạo chữ T01, T02...
+            monthData.put("revenue", 0);
+            chartData.add(monthData);
+        }
+
+        // Lắp dữ liệu thật từ Database vào đúng tháng
+        if (revenueData != null) {
+            for (MonthlyRevenue data : revenueData) {
+                // data.getMonth() trả về số nguyên (1 -> 12)
+                int monthIndex = data.getMonth() - 1; // Index mảng từ 0 -> 11
+                if (monthIndex >= 0 && monthIndex < 12) {
+                    chartData.get(monthIndex).put("revenue", data.getTotalAmount());
+                }
+            }
+        }
+
+        response.put("chartData", chartData);
         return ResponseEntity.ok(response);
     }
     // API Cập nhật (Sửa) sản phẩm

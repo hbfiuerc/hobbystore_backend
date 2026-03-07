@@ -37,6 +37,7 @@ public class UserService {
 
         user.setFullName(request.getFullName());
         user.setPhone_number(request.getPhone());
+        user.setAddress(request.getAddress());
         // user.setAddress(request.getAddress()); // Nếu có field này
         // Lưu ý: AvatarUrl nếu có gửi lên thì update, không thì thôi
         if (request.getAvatarUrl() != null && !request.getAvatarUrl().isEmpty()) {
