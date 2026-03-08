@@ -32,6 +32,19 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret));
     }
 
+    // Dành riêng cho đăng nhập Google
+    public String generateTokenFromUsername(String username) {
+        Date currentDate = new Date();
+        Date expireDate = new Date(currentDate.getTime() + jwtExpirationDate);
+
+        return Jwts.builder()
+                .setSubject(username)
+                .setIssuedAt(new Date())
+                .setExpiration(expireDate)
+                .signWith(key(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
     // 1. Tạo ra Token từ thông tin đăng nhập
     public String generateToken(Authentication authentication) {
         String username = authentication.getName();
