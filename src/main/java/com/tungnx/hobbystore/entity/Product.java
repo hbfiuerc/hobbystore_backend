@@ -47,9 +47,11 @@ public class Product {
     private ProductStatus status; // PRE_ORDER, IN_STOCK...
 
     // Quan hệ 1-N với bảng Translation
-    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
-    private List<ProductTranslation> translations;
+    @EqualsAndHashCode.Exclude // Nên thêm dòng này để tránh lỗi khi Lombok tạo mã hash
+    @ToString.Exclude          // Nên thêm dòng này để tránh lỗi đệ quy vô hạn khi in log
+    private List<ProductTranslation> translations = new ArrayList<>();
 
     // --- BỔ SUNG THÊM: Quan hệ với Image ---
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

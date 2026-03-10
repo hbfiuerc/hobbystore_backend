@@ -1,131 +1,107 @@
 package com.tungnx.hobbystore.service;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
-import com.tungnx.hobbystore.dto.ProductRequestDTO;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.ProductTranslationKey;
-import com.tungnx.hobbystore.enums.ProductStatus;
-import com.tungnx.hobbystore.repository.ProductImageRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
-import com.tungnx.hobbystore.repository.ProductTranslationRepository;
+
+import jakarta.transaction.Transactional;
 
 @Service
 public class AdminProductService {
-    @Autowired private ProductRepository productRepository;
-    @Autowired private ProductTranslationRepository translationRepository; 
-    @Autowired private ProductImageRepository imageRepository; 
-    // ... Autowired Category, Manufacturer Repository ...
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private CloudinaryService cloudinaryService;
 
     @Transactional
-    public Product createProduct(ProductRequestDTO request) {
-        // 1. Lưu bảng Product gốc
-        Product product = new Product();
-        product.setSku(request.getSku());
-        product.setPriceJpy(request.getPriceJpy());
-        product.setPriceVnd(request.getPriceVnd());
-        product.setStockQuantity(request.getStockQuantity());
-        // Chuyển String ("IN_STOCK") thành Enum (ProductStatus.IN_STOCK)
-        product.setStatus(ProductStatus.valueOf(request.getStatus()));
-        // Set category, manufacturer dựa trên ID (bỏ qua đoạn findById để code ngắn gọn)
-        
-        Product savedProduct = productRepository.save(product);
+    public Product saveProductWithImages(
+            Long id, String sku, BigDecimal priceJpy, BigDecimal priceVnd, Integer stockQuantity,
+            String nameVi, String descVi, String nameJa, String descJa, List<MultipartFile> images) {
 
-        // 2. Lưu Translations
-        if (request.getTranslations() != null) {
-            for (ProductRequestDTO.TranslationRequest t : request.getTranslations()) {
-                ProductTranslation pt = new ProductTranslation();
-                // Set Composite Key
-                ProductTranslationKey key = new ProductTranslationKey(savedProduct.getId(), t.getLanguageCode());
-                pt.setId(key);
-                pt.setProduct(savedProduct);
-                pt.setName(t.getName());
-                pt.setDescription(t.getDescription());
-                translationRepository.save(pt);
-            }
-        }
-
-        // 3. Lưu Images
-        if (request.getImageUrls() != null) {
-            for (String url : request.getImageUrls()) {
-                ProductImage img = new ProductImage();
-                img.setProduct(savedProduct);
-                img.setImageUrl(url);
-                img.setIsThumbnail(false); // Logic set thumbnail tùy bạn
-                imageRepository.save(img);
-            }
-        }
-        return savedProduct;
-    }
-    
-    // Hàm Delete (FR26)
-    public void deleteProduct(Long id) {
-        productRepository.deleteById(id); // Cascade Type ALL sẽ tự xóa translation và image
-    }
-
-    // THÊM HÀM NÀY VÀO TRONG AdminProductService.java
-    @Transactional
-    public Product updateProduct(Long id, ProductRequestDTO request) {
-        // 1. Tìm sản phẩm cũ trong Database
-        Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm có ID: " + id));
-
-        // 2. Cập nhật thông tin cơ bản
-        product.setSku(request.getSku());
-        product.setPriceJpy(request.getPriceJpy());
-        product.setPriceVnd(request.getPriceVnd());
-        product.setStockQuantity(request.getStockQuantity());
-        
-        // Tự động tính trạng thái dựa trên số lượng kho (vì Frontend không gửi status)
-        if (request.getStockQuantity() > 0) {
-            product.setStatus(ProductStatus.IN_STOCK);
-        } else {
-            product.setStatus(ProductStatus.OUT_OF_STOCK);
-        }
-
-        Product savedProduct = productRepository.save(product);
-
-        // 3. Cập nhật Đa ngôn ngữ (Translations)
-        if (request.getTranslations() != null) {
-            for (ProductRequestDTO.TranslationRequest t : request.getTranslations()) {
-                ProductTranslationKey key = new ProductTranslationKey(savedProduct.getId(), t.getLanguageCode());
-                
-                // Tìm xem ngôn ngữ này đã có chưa, nếu chưa có thì tạo mới
-                ProductTranslation pt = translationRepository.findById(key)
-                        .orElse(new ProductTranslation());
-                
-                pt.setId(key);
-                pt.setProduct(savedProduct);
-                pt.setName(t.getName());
-                pt.setDescription(t.getDescription());
-                
-                translationRepository.save(pt);
-            }
-        }
-
-        // 4. Cập nhật Hình ảnh
-        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
-            // Xóa các ảnh cũ (nếu có) để tránh bị rác dữ liệu
-            if (product.getImages() != null && !product.getImages().isEmpty()) {
-                imageRepository.deleteAll(product.getImages());
+        Product product;
+        if (id != null) {
+            // SỬA SẢN PHẨM CŨ
+            product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
+            
+            // 🌟 BÍ QUYẾT CHỐNG LỖI: Gọi .size() để "đánh thức" Hibernate, sau đó mới .clear()
+            product.getTranslations().size(); 
+            product.getTranslations().clear(); 
+            
+            // Xóa mảng ảnh cũ (Chỉ xóa khi người dùng thực sự có chọn ảnh mới để tải lên)
+            if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
+                product.getImages().size(); 
                 product.getImages().clear();
             }
-            
-            // Lưu ảnh mới
-            for (String url : request.getImageUrls()) {
-                ProductImage img = new ProductImage();
-                img.setProduct(savedProduct);
-                img.setImageUrl(url);
-                img.setIsThumbnail(true); // Đặt làm ảnh chính
-                imageRepository.save(img);
+        } else {
+            // THÊM SẢN PHẨM MỚI
+            product = new Product();
+            product.setTranslations(new ArrayList<>());
+            product.setImages(new ArrayList<>());
+        }
+
+        // 1. Cập nhật thông tin cơ bản
+        product.setSku(sku);
+        product.setPriceJpy(priceJpy);
+        product.setPriceVnd(priceVnd);
+        product.setStockQuantity(stockQuantity);
+
+        // Đảm bảo sinh ra ID trước khi chèn bảng phụ
+        if (product.getId() == null) {
+            product = productRepository.save(product);
+        }
+
+        // 2. Thêm bản dịch
+        ProductTranslation viTranslation = new ProductTranslation();
+        viTranslation.setId(new ProductTranslationKey(product.getId(), "vi"));
+        viTranslation.setProduct(product);
+        viTranslation.setName(nameVi);
+        viTranslation.setDescription(descVi);
+        product.getTranslations().add(viTranslation);
+
+        if (nameJa != null && !nameJa.isEmpty()) {
+            ProductTranslation jaTranslation = new ProductTranslation();
+            jaTranslation.setId(new ProductTranslationKey(product.getId(), "ja"));
+            jaTranslation.setProduct(product);
+            jaTranslation.setName(nameJa);
+            jaTranslation.setDescription(descJa);
+            product.getTranslations().add(jaTranslation);
+        }
+
+        // 3. Upload ảnh lên Cloudinary
+        if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
+            for (int i = 0; i < images.size(); i++) {
+                MultipartFile file = images.get(i);
+                if (!file.isEmpty()) {
+                    String imageUrl = cloudinaryService.uploadFile(file); 
+                    
+                    ProductImage pImage = new ProductImage();
+                    pImage.setImageUrl(imageUrl);
+                    pImage.setProduct(product);
+                    pImage.setDisplayOrder(i);
+                    pImage.setIsThumbnail(i == 0); // Ảnh đầu tiên làm ảnh bìa
+                    
+                    product.getImages().add(pImage);
+                }
             }
         }
 
-        return savedProduct;
+        // 4. Chốt hạ toàn bộ xuống Database
+        return productRepository.save(product);
     }
-    
+
+    public void deleteProduct(Long id) {
+        productRepository.deleteById(id);
+    }
 }

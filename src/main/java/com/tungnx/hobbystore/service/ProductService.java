@@ -14,6 +14,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.tungnx.hobbystore.entity.Product;
+import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.specification.ProductSpecification;
@@ -45,6 +46,14 @@ public class ProductService {
                     .orElse(product.getImages().get(0).getImageUrl());
         }
         map.put("thumbnail", thumbnail);
+
+        List<String> imageUrls = new java.util.ArrayList<>();
+        if (product.getImages() != null && !product.getImages().isEmpty()) {
+            imageUrls = product.getImages().stream()
+                    .map(ProductImage::getImageUrl)
+                    .collect(java.util.stream.Collectors.toList());
+        }
+        map.put("images", imageUrls);
 
         // 3. Xử lý Đa ngôn ngữ (Phần quan trọng nhất)
         ProductTranslation selectedTranslation = null;

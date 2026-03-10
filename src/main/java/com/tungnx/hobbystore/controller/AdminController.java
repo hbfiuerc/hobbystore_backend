@@ -19,9 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.tungnx.hobbystore.dto.OrderStatusUpdateDTO;
-import com.tungnx.hobbystore.dto.ProductRequestDTO;
 import com.tungnx.hobbystore.dto.stats.MonthlyRevenue;
-import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
@@ -115,16 +113,16 @@ public class AdminController {
         response.put("chartData", chartData);
         return ResponseEntity.ok(response);
     }
-    // API Cập nhật (Sửa) sản phẩm
-    @PutMapping("/products/{id}")
-    public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody ProductRequestDTO request) {
-        try {
-            Product updatedProduct = adminProductService.updateProduct(id, request);
-            return ResponseEntity.ok(updatedProduct); 
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Lỗi khi cập nhật: " + e.getMessage());
-        }
-    }
+    // // API Cập nhật (Sửa) sản phẩm
+    // @PutMapping("/products/{id}")
+    // public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody ProductRequestDTO request) {
+    //     try {
+    //         Product updatedProduct = adminProductService.updateProduct(id, request);
+    //         return ResponseEntity.ok(updatedProduct); 
+    //     } catch (Exception e) {
+    //         return ResponseEntity.badRequest().body("Lỗi khi cập nhật: " + e.getMessage());
+    //     }
+    // }
 
     
 }
