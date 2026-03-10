@@ -16,6 +16,8 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Data;
@@ -49,10 +51,25 @@ public class Product {
     @JsonManagedReference
     private List<ProductTranslation> translations;
 
-    // --- BỔ SUNG THÊM: Quan hệ với Image (Cái bạn đang thiếu) ---
+    // --- BỔ SUNG THÊM: Quan hệ với Image ---
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private List<ProductImage> images = new ArrayList<>(); // Khởi tạo list rỗng để tránh NullPointerException
+
+    // Mối quan hệ 1 sản phẩm thuộc 1 Hãng
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "manufacturer_id")
+    private Manufacturer manufacturer;
+
+    // Mối quan hệ 1 sản phẩm thuộc 1 Series
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "series_id")
+    private Series series;
+
+    // Mối quan hệ 1 sản phẩm thuộc 1 Danh mục
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
 }

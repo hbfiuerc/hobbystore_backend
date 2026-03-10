@@ -77,28 +77,6 @@ public class ProductService {
         return map;
     }
 
-    // public List<Map<String, Object>> getAllProducts(String langCode) {
-    //     List<Product> products = productRepository.findAll();
-
-    //     // Convert Product Entity thành JSON object đơn giản chỉ chứa ngôn ngữ cần thiết
-    //     return products.stream().map(p -> {
-    //         // 1. Tìm bản dịch phù hợp
-    //         ProductTranslation translation = p.getTranslations().stream()
-    //                 .filter(t -> t.getId().getLanguageCode().equals(langCode))
-    //                 .findFirst()
-    //                 .orElse(p.getTranslations().isEmpty() ? null : p.getTranslations().iterator().next());
-
-    //         // 2. Tạo Map (Dùng HashMap để tránh lỗi nếu có giá trị null)
-    //         Map<String, Object> map = new HashMap<>();
-    //         map.put("id", p.getId());
-    //         map.put("sku", p.getSku());
-    //         map.put("price_vnd", p.getPriceVnd());
-    //         map.put("name", translation != null ? translation.getName() : "No Name");
-    //         map.put("description", translation != null ? translation.getDescription() : "");
-            
-    //         return map;
-    //     }).collect(Collectors.toList());
-    // }
     public List<Map<String, Object>> getAllProducts(String langCode) {
         // 1. Lấy tất cả sản phẩm từ DB
         List<Product> products = productRepository.findAll();
@@ -110,16 +88,21 @@ public class ProductService {
     }
 
     //hàm tìm kiếm kết hợp
-    public Page<Map<String, Object>> searchProducts(String keyword, BigDecimal minPrice, BigDecimal maxPrice, Long categoryId, int page, int size, String langCode) {
+    public Page<Map<String, Object>> searchProducts(
+            String keyword, String categorySlug, String seriesSlug, Long manufacturerId, 
+            BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {
+        
+        // Gọi Specification đa điều kiện
         Specification<Product> spec = Specification.where(ProductSpecification.hasKeyword(keyword))
                 .and(ProductSpecification.hasPriceRange(minPrice, maxPrice))
-                .and(ProductSpecification.hasCategoryId(categoryId));
+                .and(ProductSpecification.hasCategorySlug(categorySlug))
+                .and(ProductSpecification.hasSeriesSlug(seriesSlug))
+                .and(ProductSpecification.hasManufacturerId(manufacturerId));
 
         Pageable pageable = PageRequest.of(page, size);
         Page<Product> productPage = productRepository.findAll(spec, pageable);
 
-        // Convert sang DTO/Map như bài trước để trả về đúng ngôn ngữ (Bỏ qua đoạn convert để code ngắn gọn)
-        return productPage.map(p -> convertToMap(p,langCode)); 
+        return productPage.map(p -> convertToMap(p, langCode)); 
     }
 
     // Lấy chi tiết 1 sản phẩm

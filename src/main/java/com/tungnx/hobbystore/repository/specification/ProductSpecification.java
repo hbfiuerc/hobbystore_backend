@@ -13,18 +13,20 @@ import jakarta.persistence.criteria.JoinType;
 
 public class ProductSpecification {
 
-    // 1. Lọc theo từ khóa (Tìm trong bảng ProductTranslation)
+    // 1. Lọc theo từ khóa (Tìm trong tên Đa ngôn ngữ HOẶC mã SKU)
     public static Specification<Product> hasKeyword(String keyword) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(keyword)) return null;
 
-            // Join bảng Translation để tìm tên sản phẩm
-            Join<Product, ProductTranslation> translations = root.join("translations", JoinType.INNER);
+            // Dùng LEFT JOIN để không bỏ sót sản phẩm chưa có bản dịch
+            Join<Product, ProductTranslation> translations = root.join("translations", JoinType.LEFT);
             
-            // SQL: WHERE lower(translation.name) LIKE %keyword%
-            return criteriaBuilder.like(
-                    criteriaBuilder.lower(translations.get("name")), 
-                    "%" + keyword.toLowerCase() + "%"
+            String searchKeyword = "%" + keyword.toLowerCase() + "%";
+            
+            // SQL: WHERE lower(translation.name) LIKE %keyword% OR lower(product.sku) LIKE %keyword%
+            return criteriaBuilder.or(
+                    criteriaBuilder.like(criteriaBuilder.lower(translations.get("name")), searchKeyword),
+                    criteriaBuilder.like(criteriaBuilder.lower(root.get("sku")), searchKeyword)
             );
         };
     }
@@ -44,11 +46,27 @@ public class ProductSpecification {
         };
     }
 
-    // 3. Lọc theo Category ID
-    public static Specification<Product> hasCategoryId(Long categoryId) {
+    // 3. Lọc theo Danh mục (Dùng Slug thay vì ID)
+    public static Specification<Product> hasCategorySlug(String categorySlug) {
         return (root, query, criteriaBuilder) -> {
-            if (categoryId == null) return null;
-            return criteriaBuilder.equal(root.get("category").get("id"), categoryId);
+            if (!StringUtils.hasText(categorySlug)) return null;
+            return criteriaBuilder.equal(root.get("category").get("slug"), categorySlug);
+        };
+    }
+
+    // 4. Lọc theo Series (Tác phẩm)
+    public static Specification<Product> hasSeriesSlug(String seriesSlug) {
+        return (root, query, criteriaBuilder) -> {
+            if (!StringUtils.hasText(seriesSlug)) return null;
+            return criteriaBuilder.equal(root.get("series").get("slug"), seriesSlug);
+        };
+    }
+
+    // 5. Lọc theo Hãng sản xuất (Dùng ID)
+    public static Specification<Product> hasManufacturerId(Long manufacturerId) {
+        return (root, query, criteriaBuilder) -> {
+            if (manufacturerId == null) return null;
+            return criteriaBuilder.equal(root.get("manufacturer").get("id"), manufacturerId);
         };
     }
 }

@@ -19,23 +19,22 @@ public class ProductController {
     @Autowired
     private ProductService productService;
 
-    // API: GET /api/products?lang=vi (hoặc ja)
+    // API: GET /api/products (Gộp chung Lấy danh sách & Lọc/Tìm kiếm)
     @GetMapping
-    public ResponseEntity<?> getProducts(@RequestParam(defaultValue = "vi") String lang) {
-        return ResponseEntity.ok(productService.getAllProducts(lang));
-    }
-
-    @GetMapping("/search")
-    public ResponseEntity<?> search(
+    public ResponseEntity<?> getProducts(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String categorySlug,
+            @RequestParam(required = false) String seriesSlug,
+            @RequestParam(required = false) Long manufacturerId,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
-            @RequestParam(required = false) Long categoryId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "vi") String lang) {
         
-        return ResponseEntity.ok(productService.searchProducts(keyword, minPrice, maxPrice, categoryId, page, size,lang));
+        // Gọi thẳng hàm searchProducts trong Service và truyền đủ các tham số mới
+        return ResponseEntity.ok(productService.searchProducts(
+                keyword, categorySlug, seriesSlug, manufacturerId, minPrice, maxPrice, page, size, lang));
     }
 
     // API Lấy chi tiết: GET /api/products/{id}?lang=vi
