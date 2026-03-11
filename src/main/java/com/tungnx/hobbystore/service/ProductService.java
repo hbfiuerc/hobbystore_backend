@@ -27,7 +27,7 @@ public class ProductService {
     private Map<String, Object> convertToMap(Product product, String langCode) {
         Map<String, Object> map = new HashMap<>();
 
-        // 1. Map các trường cơ bản (Không phụ thuộc ngôn ngữ)
+        // 1. Map các trường cơ bản
         map.put("id", product.getId());
         map.put("sku", product.getSku());
         map.put("price_vnd", product.getPriceVnd());
@@ -35,73 +35,93 @@ public class ProductService {
         map.put("stock_quantity", product.getStockQuantity());
         map.put("status", product.getStatus());
 
-        // 2. Xử lý hình ảnh (Lấy ảnh thumbnail hoặc ảnh đầu tiên)
+        // 2. Xử lý hình ảnh 
         String thumbnail = null;
         if (product.getImages() != null && !product.getImages().isEmpty()) {
-            // Tìm ảnh được đánh dấu là thumbnail, nếu không có thì lấy ảnh đầu tiên
             thumbnail = product.getImages().stream()
-                    .filter(img -> img.getIsThumbnail())
-                    .map(img -> img.getImageUrl())
+                    .filter(ProductImage::getIsThumbnail)
+                    .map(ProductImage::getImageUrl)
                     .findFirst()
                     .orElse(product.getImages().get(0).getImageUrl());
         }
         map.put("thumbnail", thumbnail);
 
+        // Lấy toàn bộ danh sách ảnh
         List<String> imageUrls = new java.util.ArrayList<>();
         if (product.getImages() != null && !product.getImages().isEmpty()) {
             imageUrls = product.getImages().stream()
                     .map(ProductImage::getImageUrl)
-                    .collect(java.util.stream.Collectors.toList());
+                    .collect(Collectors.toList());
         }
         map.put("images", imageUrls);
 
-        // 3. Xử lý Đa ngôn ngữ (Phần quan trọng nhất)
+        // 3. Xử lý Đa ngôn ngữ
         ProductTranslation selectedTranslation = null;
-
         if (product.getTranslations() != null) {
-            // Bước 3a: Cố gắng tìm bản dịch đúng với langCode (ví dụ: 'vi')
             selectedTranslation = product.getTranslations().stream()
                     .filter(t -> t.getId().getLanguageCode().equals(langCode))
                     .findFirst()
                     .orElse(null);
 
-            // Bước 3b: FALLBACK (Cơ chế dự phòng)
-            // Nếu không tìm thấy tiếng Việt (ví dụ chưa dịch), thì lấy tiếng Anh hoặc cái đầu tiên tìm thấy.
-            // Tránh trường hợp trả về null làm web bị lỗi hoặc trắng trơn.
             if (selectedTranslation == null && !product.getTranslations().isEmpty()) {
                 selectedTranslation = product.getTranslations().get(0);
             }
         }
 
-        // 4. Put dữ liệu ngôn ngữ vào Map
         if (selectedTranslation != null) {
             map.put("name", selectedTranslation.getName());
-            map.put("description", selectedTranslation.getDescription()); // Có thể cắt ngắn nếu chỉ hiện danh sách
+            map.put("description", selectedTranslation.getDescription());
         } else {
-            // Trường hợp xấu nhất: Sản phẩm không có bất kỳ bản dịch nào
             map.put("name", "[No Name]");
             map.put("description", "");
         }
+
+        // 🌟 4. THÊM THÔNG TIN HÃNG, SERIES, DANH MỤC Ở ĐÂY 🌟
+        if (product.getManufacturer() != null) {
+            Map<String, Object> mfgMap = new HashMap<>();
+            mfgMap.put("id", product.getManufacturer().getId());
+            mfgMap.put("name", product.getManufacturer().getName());
+            map.put("manufacturer", mfgMap);
+        }
+        
+        if (product.getSeries() != null) {
+            Map<String, Object> seriesMap = new HashMap<>();
+            seriesMap.put("id", product.getSeries().getId());
+            seriesMap.put("slug", product.getSeries().getSlug());
+            map.put("series", seriesMap);
+        }
+
+        if (product.getCategory() != null) {
+            Map<String, Object> catMap = new HashMap<>();
+            catMap.put("id", product.getCategory().getId());
+            catMap.put("slug", product.getCategory().getSlug());
+            map.put("category", catMap);
+        }
+        Map<String, Map<String, String>> translationsMap = new HashMap<>();
+        if (product.getTranslations() != null) {
+            for (ProductTranslation pt : product.getTranslations()) {
+                Map<String, String> tData = new HashMap<>();
+                tData.put("name", pt.getName());
+                tData.put("description", pt.getDescription());
+                translationsMap.put(pt.getId().getLanguageCode(), tData);
+            }
+        }
+        map.put("translations", translationsMap);
 
         return map;
     }
 
     public List<Map<String, Object>> getAllProducts(String langCode) {
-        // 1. Lấy tất cả sản phẩm từ DB
         List<Product> products = productRepository.findAll();
-
-        // 2. Dùng Stream API để convert từng Product thành Map xịn xò (có đủ Thumbnail)
         return products.stream()
-                .map(p -> convertToMap(p, langCode)) // <--- GỌI LẠI HÀM CONVERT TẠI ĐÂY
+                .map(p -> convertToMap(p, langCode))
                 .collect(Collectors.toList());
     }
 
-    //hàm tìm kiếm kết hợp
     public Page<Map<String, Object>> searchProducts(
             String keyword, String categorySlug, String seriesSlug, Long manufacturerId, 
             BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {
         
-        // Gọi Specification đa điều kiện
         Specification<Product> spec = Specification.where(ProductSpecification.hasKeyword(keyword))
                 .and(ProductSpecification.hasPriceRange(minPrice, maxPrice))
                 .and(ProductSpecification.hasCategorySlug(categorySlug))
@@ -114,12 +134,11 @@ public class ProductService {
         return productPage.map(p -> convertToMap(p, langCode)); 
     }
 
-    // Lấy chi tiết 1 sản phẩm
     public Map<String, Object> getProductById(Long id, String langCode) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại!"));
         
-        // Tái sử dụng hàm convertToMap xịn xò đã viết ở bài trước
+        // HÀM NÀY GIỜ CHỈ CẦN NGẮN GỌN THẾ NÀY THÔI
         return convertToMap(product, langCode);
     }
 }

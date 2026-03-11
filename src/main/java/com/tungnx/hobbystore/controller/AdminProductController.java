@@ -35,11 +35,15 @@ public class AdminProductController {
             @RequestParam String descVi,
             @RequestParam(required = false) String nameJa,
             @RequestParam(required = false) String descJa,
+            @RequestParam(required = false) Long manufacturerId,
+            @RequestParam(required = false) Long seriesId,
+            @RequestParam(required = false) Long categoryId,
             @RequestPart(value = "images", required = false) List<MultipartFile> images) { // Nhận mảng ảnh
 
         return ResponseEntity.ok(adminProductService.saveProductWithImages(
                 id, sku, priceJpy, priceVnd, stockQuantity, 
-                nameVi, descVi, nameJa, descJa, images));
+                nameVi, descVi, nameJa, descJa, manufacturerId, 
+                seriesId, categoryId, images));
     }
 
     @DeleteMapping("/{id}")

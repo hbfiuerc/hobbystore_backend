@@ -12,7 +12,10 @@ import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.ProductTranslationKey;
+import com.tungnx.hobbystore.repository.CategoryRepository;
+import com.tungnx.hobbystore.repository.ManufacturerRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
+import com.tungnx.hobbystore.repository.SeriesRepository;
 
 import jakarta.transaction.Transactional;
 
@@ -25,10 +28,20 @@ public class AdminProductService {
     @Autowired
     private CloudinaryService cloudinaryService;
 
+    @Autowired 
+    private ManufacturerRepository manufacturerRepository;
+
+    @Autowired 
+    private SeriesRepository seriesRepository;
+
+    @Autowired 
+    private CategoryRepository categoryRepository;
+
     @Transactional
     public Product saveProductWithImages(
             Long id, String sku, BigDecimal priceJpy, BigDecimal priceVnd, Integer stockQuantity,
-            String nameVi, String descVi, String nameJa, String descJa, List<MultipartFile> images) {
+            String nameVi, String descVi, String nameJa, String descJa, Long manufacturerId, 
+            Long seriesId, Long categoryId, List<MultipartFile> images) {
 
         Product product;
         if (id != null) {
@@ -56,6 +69,16 @@ public class AdminProductService {
         product.setPriceJpy(priceJpy);
         product.setPriceVnd(priceVnd);
         product.setStockQuantity(stockQuantity);
+
+        if (manufacturerId != null) {
+            product.setManufacturer(manufacturerRepository.findById(manufacturerId).orElse(null));
+        }
+        if (seriesId != null) {
+            product.setSeries(seriesRepository.findById(seriesId).orElse(null));
+        }
+        if (categoryId != null) {
+            product.setCategory(categoryRepository.findById(categoryId).orElse(null));
+        }
 
         // Đảm bảo sinh ra ID trước khi chèn bảng phụ
         if (product.getId() == null) {
