@@ -62,7 +62,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
 
         // 4. Gán quyền mặc định là USER
-        Role roles = roleRepository.findByName("ROLE_USER").get(); // Giả sử DB đã có Role này
+        Role roles = roleRepository.findByName("ROLE_USER").get(); 
         user.setRoles(Collections.singleton(roles));
 
         userRepository.save(user);
@@ -94,7 +94,6 @@ public class AuthService {
         String picture = (String) googleInfo.get("picture");
 
         // 1. Tìm user trong Database theo email
-        // Lưu ý: Cần có hàm findByEmail trong UserRepository của bạn
         Optional<User> userOptional = userRepository.findByEmail(email);
         User user;
 
@@ -106,7 +105,7 @@ public class AuthService {
             user = new User();
             user.setEmail(email);
             
-            // Lấy phần trước @ làm username (Ví dụ: tungnx@gmail.com -> tungnx)
+            // Lấy phần trước @ làm username 
             String username = email.substring(0, email.indexOf("@"));
             user.setUsername(username);
             user.setFullName(name);
@@ -126,7 +125,7 @@ public class AuthService {
             user = userRepository.save(user);
         }
 
-        // 4. Sinh JWT Token bằng JwtUtils (Sửa tên hàm generateToken cho khớp với JwtUtils của bạn nếu cần)
+        // 4. Sinh JWT Token bằng JwtUtils 
         return jwtTokenProvider.generateTokenFromUsername(user.getUsername());
     }
 }

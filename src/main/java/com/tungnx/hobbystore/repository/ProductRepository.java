@@ -13,4 +13,6 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     // Tìm tất cả sản phẩm
     @Query("SELECT p FROM Product p JOIN p.translations t WHERE t.id.languageCode = :lang AND LOWER(t.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Product> searchProducts(@Param("keyword") String keyword, @Param("lang") String lang);
+
+    public boolean existsByCategoryId(Long id);
 }

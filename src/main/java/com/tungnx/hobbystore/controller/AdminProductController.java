@@ -23,7 +23,7 @@ public class AdminProductController {
     @Autowired 
     private AdminProductService adminProductService;
 
-    // Sửa lại thành @ModelAttribute để nhận cả text và file ảnh
+    // @ModelAttribute để nhận cả text và file ảnh
     @PostMapping
     public ResponseEntity<?> createOrUpdateProduct(
             @RequestParam(required = false) Long id,
@@ -38,7 +38,7 @@ public class AdminProductController {
             @RequestParam(required = false) Long manufacturerId,
             @RequestParam(required = false) Long seriesId,
             @RequestParam(required = false) Long categoryId,
-            @RequestPart(value = "images", required = false) List<MultipartFile> images) { // Nhận mảng ảnh
+            @RequestPart(value = "images", required = false) List<MultipartFile> images) { 
 
         return ResponseEntity.ok(adminProductService.saveProductWithImages(
                 id, sku, priceJpy, priceVnd, stockQuantity, 

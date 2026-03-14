@@ -48,11 +48,10 @@ public class AdminProductService {
             // SỬA SẢN PHẨM CŨ
             product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
             
-            // 🌟 BÍ QUYẾT CHỐNG LỖI: Gọi .size() để "đánh thức" Hibernate, sau đó mới .clear()
             product.getTranslations().size(); 
             product.getTranslations().clear(); 
             
-            // Xóa mảng ảnh cũ (Chỉ xóa khi người dùng thực sự có chọn ảnh mới để tải lên)
+            // Xóa mảng ảnh cũ (xóa khi người dùng thực sự có chọn ảnh mới để tải lên)
             if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
                 product.getImages().size(); 
                 product.getImages().clear();

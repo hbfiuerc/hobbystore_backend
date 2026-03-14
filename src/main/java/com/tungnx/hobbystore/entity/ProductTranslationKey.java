@@ -6,7 +6,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-// ĐÃ XÓA @AllArgsConstructor Ở ĐÂY
+
 
 @Data
 @NoArgsConstructor
@@ -18,7 +18,7 @@ public class ProductTranslationKey implements Serializable {
     @Column(name = "language_code")
     private String languageCode;
 
-    // Code viết tay này sẽ thay thế cho @AllArgsConstructor, đảm bảo VS Code hết báo đỏ!
+    
     public ProductTranslationKey(Long productId, String languageCode) {
         this.productId = productId;
         this.languageCode = languageCode;

@@ -32,7 +32,7 @@ public class AdminOrderController {
         return ResponseEntity.ok(orders);
     }
 
-    // 2. Cập nhật trạng thái (VD: PENDING -> COMPLETED)
+    // 2. Cập nhật trạng thái
     @PutMapping("/{id}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
         String newStatus = body.get("status"); // Lấy status từ JSON gửi lên

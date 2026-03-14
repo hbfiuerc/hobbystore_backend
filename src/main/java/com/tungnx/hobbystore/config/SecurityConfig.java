@@ -54,7 +54,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf.disable())
-            .cors(cors -> cors.configurationSource(corsConfigurationSource())) // <--- QUAN TRỌNG: Kích hoạt CORS ở đây
+            .cors(cors -> cors.configurationSource(corsConfigurationSource())) //  Kích hoạt CORS với cấu hình đã định nghĩa
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/products/**").permitAll()

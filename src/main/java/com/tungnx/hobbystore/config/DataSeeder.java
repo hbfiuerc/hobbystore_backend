@@ -37,5 +37,3 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 }
-// Khi chạy ứng dụng lần đầu, bảng roles trong Database đang trống. 
-// Nếu người dùng đăng ký ngay, hệ thống tìm ROLE_USER sẽ trả về null và gây lỗi

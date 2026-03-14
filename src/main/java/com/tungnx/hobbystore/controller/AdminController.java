@@ -51,7 +51,6 @@ public class AdminController {
     @Autowired private ProductRepository productRepository;
     @Autowired private UserRepository userRepository;
 
-    // 🌟 BỔ SUNG 3 REPOSITORY ĐỂ LẤY DỮ LIỆU DROPDOWN
     @Autowired private ManufacturerRepository manufacturerRepository;
     @Autowired private SeriesRepository seriesRepository;
     @Autowired private CategoryRepository categoryRepository;
@@ -114,19 +113,4 @@ public class AdminController {
         return ResponseEntity.ok(response);
     }
 
-    // 🌟 --- 3 API MỚI ĐỂ ĐỔ DỮ LIỆU VÀO DROPDOWN FRONTEND --- 🌟
-    @GetMapping("/manufacturers")
-    public ResponseEntity<?> getAllManufacturers() {
-        return ResponseEntity.ok(manufacturerRepository.findAll());
-    }
-
-    @GetMapping("/series")
-    public ResponseEntity<?> getAllSeries() {
-        return ResponseEntity.ok(seriesRepository.findAll());
-    }
-
-    @GetMapping("/categories")
-    public ResponseEntity<?> getAllCategories() {
-        return ResponseEntity.ok(categoryRepository.findAll());
-    }
 }

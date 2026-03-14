@@ -49,8 +49,8 @@ public class Product {
     // Quan hệ 1-N với bảng Translation
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
-    @EqualsAndHashCode.Exclude // Nên thêm dòng này để tránh lỗi khi Lombok tạo mã hash
-    @ToString.Exclude          // Nên thêm dòng này để tránh lỗi đệ quy vô hạn khi in log
+    @EqualsAndHashCode.Exclude // tránh lỗi khi Lombok tạo mã hash
+    @ToString.Exclude          // tránh lỗi đệ quy vô hạn khi in log
     private List<ProductTranslation> translations = new ArrayList<>();
 
     // --- BỔ SUNG THÊM: Quan hệ với Image ---

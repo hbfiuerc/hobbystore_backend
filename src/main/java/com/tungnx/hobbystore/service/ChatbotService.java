@@ -29,13 +29,13 @@ public class ChatbotService {
 
     public String getChatbotResponse(String userMessage) {
         try {
-            // 1. Lấy danh sách sản phẩm từ Database để "dạy" cho AI
+            // 1. Lấy danh sách sản phẩm từ Database để dạy cho AI
             List<Product> products = productRepository.findAll();
             StringBuilder productInfo = new StringBuilder();
             for (Product p : products) {
                 String productName = "Sản phẩm chưa có tên";
                 if (p.getTranslations() != null && !p.getTranslations().isEmpty()) {
-                    // Lấy tên ở ngôn ngữ đầu tiên tìm thấy (thường là tiếng Việt)
+                    // Lấy tên ở ngôn ngữ đầu tiên tìm thấy 
                     productName = p.getTranslations().get(0).getName(); 
                 }
                 // Sửa getPrice_vnd() thành getPriceVnd()
@@ -44,7 +44,7 @@ public class ChatbotService {
                            .append("Trạng thái: ").append(p.getStatus().name()).append(")\n");
             }
 
-            // 2. Tạo Prompt (Câu lệnh) ép AI đóng vai nhân viên JP Hobby Store
+            // 2. Tạo Prompt 
             String systemContext = "Bạn là nhân viên tư vấn bán hàng dễ thương của cửa hàng mô hình JP Hobby Store. " +
                     "Bạn chỉ tư vấn dựa trên danh sách sản phẩm sau đây của cửa hàng:\n" + productInfo.toString() +
                     "\nNếu khách hỏi sản phẩm không có trong danh sách, hãy xin lỗi và gợi ý sản phẩm khác. " +

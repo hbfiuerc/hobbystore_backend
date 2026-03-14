@@ -33,7 +33,7 @@ public class OrderService {
     private OrderRepository orderRepository;
 
     @Autowired
-    private EmailService emailService; // <--- Inject thêm cái này
+    private EmailService emailService; 
     
     @Autowired
     private UserRepository userRepository;
@@ -77,7 +77,7 @@ public class OrderService {
             orderItem.setProduct(product);
             orderItem.setQuantity(itemRequest.getQuantity());
             
-            // Snapshot giá và tên tại thời điểm mua (để sau này tăng giá không bị sai lịch sử)
+            // Snapshot giá và tên tại thời điểm mua
             orderItem.setPriceAtPurchase(product.getPriceVnd());
             // Lấy tên tiếng Việt làm snapshot (giả sử lấy phần tử đầu tiên)
             orderItem.setProductNameSnapshot(product.getTranslations().isEmpty() 
