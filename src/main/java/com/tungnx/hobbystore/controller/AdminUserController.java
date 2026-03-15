@@ -20,14 +20,13 @@ public class AdminUserController {
     @Autowired
     private UserRepository userRepository;
 
-    // Lấy danh sách tất cả người dùng
     @GetMapping
     public ResponseEntity<?> getAllUsers() {
         List<User> users = userRepository.findAll();
         return ResponseEntity.ok(users);
     }
 
-    // API Xóa người dùng (Cẩn thận: Chỉ xóa được nếu user chưa có đơn hàng)
+    // API Xóa người dùng 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         if (!userRepository.existsById(id)) {

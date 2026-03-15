@@ -1,14 +1,16 @@
 package com.tungnx.hobbystore.service;
 
-import com.tungnx.hobbystore.entity.Order;
-import com.tungnx.hobbystore.entity.OrderItem;
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+
+import com.tungnx.hobbystore.entity.Order;
+import com.tungnx.hobbystore.entity.OrderItem;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 
 @Service
 public class EmailService {
@@ -16,7 +18,7 @@ public class EmailService {
     @Autowired
     private JavaMailSender mailSender;
 
-    // @Async: Chạy method này ở một luồng (thread) riêng biệt.
+    // @Async: Chạy method ở một luồng riêng biệt.
     // API đặt hàng sẽ không bị block bởi việc gửi mail.
     @Async
     public void sendOrderConfirmation(String toEmail, Order order) {
@@ -28,7 +30,6 @@ public class EmailService {
             helper.setFrom("noreply@hobbystore.com");
             helper.setTo(toEmail);
             
-            // Tiêu đề song ngữ Việt - Nhật
             helper.setSubject("Xác nhận đơn hàng / ご注文の確認 #" + order.getId());
 
             // Tạo nội dung HTML
@@ -62,7 +63,6 @@ public class EmailService {
 
         } catch (MessagingException e) {
             System.err.println("Failed to send email: " + e.getMessage());
-            // Trong thực tế, bạn nên log lỗi này vào file log để debug
         }
     }
 }

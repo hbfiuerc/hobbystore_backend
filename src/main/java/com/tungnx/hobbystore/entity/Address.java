@@ -28,15 +28,15 @@ public class Address {
     private String phone;
 
     @Column(name = "address_line", nullable = false)
-    private String addressLine; // Số nhà, tên đường
+    private String addressLine; 
 
-    private String city;        // Tỉnh/Thành phố
-    private String district;    // Quận/Huyện
+    private String city;        
+    private String district;   
     
     @Column(name = "is_default")
     private Boolean isDefault = false;
 
-    // Quan hệ User (N-1)
+    // (N-1)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     @JsonBackReference

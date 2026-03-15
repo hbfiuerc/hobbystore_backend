@@ -36,7 +36,7 @@ public class SecurityConfig {
         return configuration.getAuthenticationManager();
     }
 
-    // --- CẤU HÌNH CORS CHO SPRING SECURITY ---
+    // CẤU HÌNH CORS CHO SPRING SECURITY 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
@@ -59,6 +59,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/api/products/**").permitAll()
                 .requestMatchers("/api/auth/**", "/api/catalog/**").permitAll()
+                .requestMatchers("/ws/**").permitAll()
+                .requestMatchers("/api/payment/**").permitAll()
                 // Swagger UI
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .anyRequest().authenticated()

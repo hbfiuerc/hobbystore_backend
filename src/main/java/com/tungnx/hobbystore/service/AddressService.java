@@ -44,11 +44,11 @@ public class AddressService {
         Address address = new Address();
         address.setUser(user);
         
-        // Nếu đây là địa chỉ đầu tiên -> Tự động set mặc định
+        
         if (existingAddresses.isEmpty()) {
             address.setIsDefault(true);
         } else {
-            // Nếu user yêu cầu đây là mặc định -> Bỏ mặc định các cái cũ
+            
             if (Boolean.TRUE.equals(request.getIsDefault())) {
                 existingAddresses.forEach(a -> {
                     a.setIsDefault(false);
@@ -71,7 +71,7 @@ public class AddressService {
         Address address = addressRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Address not found"));
 
-        // Bảo mật: Không cho sửa địa chỉ của người khác
+        // Không cho sửa địa chỉ của người khác
         if (!address.getUser().getId().equals(user.getId())) {
             throw new RuntimeException("Unauthorized access");
         }

@@ -2,11 +2,18 @@ package com.tungnx.hobbystore.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tungnx.hobbystore.entity.Manufacturer;
 import com.tungnx.hobbystore.repository.ManufacturerRepository;
+import com.tungnx.hobbystore.repository.ProductRepository;
 
 
 
@@ -16,25 +23,37 @@ public class AdminManufacturerController {
     @Autowired
     private ManufacturerRepository manufacturerRepository;
 
+    @Autowired
+    private ProductRepository productRepository;    
+
     // Lấy danh sách đã có 
     @GetMapping
     public ResponseEntity<?> getAllManufacturers() {
         return ResponseEntity.ok(manufacturerRepository.findAll());
     }
 
-    // @PostMapping
-    // public String createManufacturer(@RequestBody String manufacturer) {
-    //     //TODO: process POST request
-        
-    //     return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
-    // }
+    @PostMapping
+    public ResponseEntity<?> createManufacturer(@RequestBody Manufacturer manufacturer) {     
+        return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
+    }
 
-    // @PutMapping("path/{id}")
-    // public String putMethodName(@PathVariable String id, @RequestBody String entity) {
-    //     //TODO: process PUT request
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateManufacturer(@PathVariable Long id, @RequestBody Manufacturer manufacturerDetails) {
+        Manufacturer manufacturer = manufacturerRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Manufacturer not found"));
+        manufacturer.setName(manufacturerDetails.getName());
         
-    //     return entity;
-    // }
+        return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteManufacturer(@PathVariable Long id) {
+        if(productRepository.existsByManufacturerId(id)) {
+            return ResponseEntity.badRequest().body("Không thể xóa nhà sản xuất vì vẫn còn sản phẩm thuộc nhà sản xuất này");
+        }
+        manufacturerRepository.deleteById(id);
+        return ResponseEntity.ok("Đã xóa nhà sản xuất");
+    }
     
 
 }

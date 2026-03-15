@@ -16,10 +16,10 @@ public class ProductRequestDTO {
     private Long manufacturerId;
     private Long seriesId;
 
-    // Danh sách bản dịch (để tạo luôn tên Tiếng Việt/Nhật)
+    // Danh sách bản dịch 
     private List<TranslationRequest> translations;
     
-    // Danh sách link ảnh (sau khi đã upload lên Cloudinary)
+    // Danh sách link ảnh 
     private List<String> imageUrls; 
 
     @Data

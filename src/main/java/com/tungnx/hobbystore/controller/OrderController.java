@@ -13,10 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.dto.OrderRequest;
 import com.tungnx.hobbystore.entity.Order;
+import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.service.OrderService;
 import com.tungnx.hobbystore.service.PdfExportService;
-
-import com.tungnx.hobbystore.repository.OrderRepository;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -66,7 +65,7 @@ public class OrderController {
     @GetMapping("/{id}/export-invoice")
     public org.springframework.http.ResponseEntity<byte[]> exportInvoice(@PathVariable Long id) {
         try {
-            // 1. Tìm đơn hàng theo ID (Sửa lại repository cho khớp với code của bạn)
+            // 1. Tìm đơn hàng theo ID 
             Order order = orderRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
 

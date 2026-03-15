@@ -19,9 +19,9 @@ public class OrderDetailDTO {
     
     // Thông tin thanh toán
     private String paymentMethod;
-    private BigDecimal totalAmount;   // Tổng tiền hàng
-    private BigDecimal shippingFee;   // Phí ship
-    private BigDecimal finalAmount;   // Tổng thanh toán
+    private BigDecimal totalAmount;   
+    private BigDecimal shippingFee;   
+    private BigDecimal finalAmount;   
     
     // Danh sách sản phẩm
     private List<OrderItemDetailDTO> items;
@@ -29,10 +29,10 @@ public class OrderDetailDTO {
     @Data
     public static class OrderItemDetailDTO {
         private Long productId;
-        private String productName;       // Lấy từ Snapshot
-        private String productImage;      // Có thể query thêm để lấy ảnh
+        private String productName;       
+        private String productImage;      
         private Integer quantity;
-        private BigDecimal price;         // Giá lúc mua
-        private BigDecimal subTotal;      // quantity * price
+        private BigDecimal price;         
+        private BigDecimal subTotal;      
     }
 }

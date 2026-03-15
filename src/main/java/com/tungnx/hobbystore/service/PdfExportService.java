@@ -29,12 +29,10 @@ public class PdfExportService {
         PdfWriter.getInstance(document, baos);
         document.open();
 
-        // 🌟 BÍ QUYẾT XỬ LÝ TIẾNG VIỆT: NẠP FONT ARIAL TỪ THƯ MỤC RESOURCES
+        
         BaseFont bf;
         try {
-            // Đường dẫn tới file font bạn vừa copy
             String fontPath = "src/main/resources/fonts/arial.ttf";
-            // IDENTITY_H là chuẩn mã hóa hỗ trợ Unicode (Tiếng Việt)
             bf = BaseFont.createFont(fontPath, BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
         } catch (Exception e) {
             System.err.println("Không tìm thấy file arial.ttf. Đang dùng font mặc định.");
@@ -47,13 +45,13 @@ public class PdfExportService {
         Font titleFont = new Font(bf, 22, Font.BOLD, Color.BLACK);
         Font totalFont = new Font(bf, 16, Font.BOLD, Color.RED);
 
-        // 1. Tiêu đề Hóa đơn
+        // Tiêu đề Hóa đơn
         Paragraph title = new Paragraph("HÓA ĐƠN BÁN HÀNG - JP HOBBY", titleFont);
         title.setAlignment(Element.ALIGN_CENTER);
         title.setSpacingAfter(20);
         document.add(title);
 
-        // 2. Thông tin khách hàng
+        // Thông tin khách hàng
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
         String orderDate = order.getCreatedAt() != null ? order.getCreatedAt().format(dtf) : "N/A";
 
@@ -65,7 +63,7 @@ public class PdfExportService {
         document.add(new Paragraph("Phương thức thanh toán: " + order.getPaymentMethod(), normalFont));
         document.add(new Paragraph(" ")); 
 
-        // 3. Bảng Chi tiết Sản phẩm
+        // Bảng Chi tiết Sản phẩm
         PdfPTable table = new PdfPTable(4);
         table.setWidthPercentage(100);
         table.setWidths(new float[]{4f, 2f, 1.5f, 2.5f}); 
@@ -82,7 +80,6 @@ public class PdfExportService {
         DecimalFormat formatter = new DecimalFormat("###,###,### VND");
         
         order.getItems().forEach(item -> {
-            // 🌟 KHẮC PHỤC LỖI TÊN SẢN PHẨM TRỐNG
             String pName = item.getProductNameSnapshot();
             if (pName == null || pName.trim().isEmpty()) {
                 pName = "Sản phẩm ID: " + (item.getProduct() != null ? item.getProduct().getId() : "N/A");
@@ -116,7 +113,7 @@ public class PdfExportService {
 
         document.add(table);
 
-        // 4. Tổng tiền cuối cùng
+        // Tổng tiền cuối cùng
         Paragraph finalTotal = new Paragraph("TỔNG CỘNG: " + formatter.format(order.getFinalAmount()), totalFont);
         finalTotal.setAlignment(Element.ALIGN_RIGHT);
         finalTotal.setSpacingAfter(20);

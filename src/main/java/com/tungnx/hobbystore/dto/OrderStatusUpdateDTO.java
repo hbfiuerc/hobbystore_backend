@@ -4,5 +4,5 @@ import lombok.Data;
 
 @Data
 public class OrderStatusUpdateDTO {
-    private String status; // CONFIRMED, SHIPPING, COMPLETED...
+    private String status; 
 }

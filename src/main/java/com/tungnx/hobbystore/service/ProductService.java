@@ -27,7 +27,7 @@ public class ProductService {
     private Map<String, Object> convertToMap(Product product, String langCode) {
         Map<String, Object> map = new HashMap<>();
 
-        // 1. Map các trường cơ bản
+        // Map các trường cơ bản
         map.put("id", product.getId());
         map.put("sku", product.getSku());
         map.put("price_vnd", product.getPriceVnd());
@@ -35,7 +35,7 @@ public class ProductService {
         map.put("stock_quantity", product.getStockQuantity());
         map.put("status", product.getStatus());
 
-        // 2. Xử lý hình ảnh 
+        // Xử lý hình ảnh 
         String thumbnail = null;
         if (product.getImages() != null && !product.getImages().isEmpty()) {
             thumbnail = product.getImages().stream()
@@ -55,7 +55,7 @@ public class ProductService {
         }
         map.put("images", imageUrls);
 
-        // 3. Xử lý Đa ngôn ngữ
+        // Xử lý Đa ngôn ngữ
         ProductTranslation selectedTranslation = null;
         if (product.getTranslations() != null) {
             selectedTranslation = product.getTranslations().stream()
@@ -76,7 +76,7 @@ public class ProductService {
             map.put("description", "");
         }
 
-        // 🌟 4. THÊM THÔNG TIN HÃNG, SERIES, DANH MỤC Ở ĐÂY 🌟
+        
         if (product.getManufacturer() != null) {
             Map<String, Object> mfgMap = new HashMap<>();
             mfgMap.put("id", product.getManufacturer().getId());
@@ -138,7 +138,7 @@ public class ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại!"));
         
-        // HÀM NÀY GIỜ CHỈ CẦN NGẮN GỌN THẾ NÀY THÔI
+        
         return convertToMap(product, langCode);
     }
 }

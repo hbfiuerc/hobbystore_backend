@@ -29,7 +29,7 @@ public class UserService {
         return dto;
     }
 
-    // Cập nhật profile (FR3)
+    // Cập nhật profile 
     public UserProfileDTO updateProfile(UserProfileDTO request) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
@@ -38,8 +38,6 @@ public class UserService {
         user.setFullName(request.getFullName());
         user.setPhone_number(request.getPhone());
         user.setAddress(request.getAddress());
-        // user.setAddress(request.getAddress()); // Nếu có field này
-        // Lưu ý: AvatarUrl nếu có gửi lên thì update, không thì thôi
         if (request.getAvatarUrl() != null && !request.getAvatarUrl().isEmpty()) {
             user.setAvatarUrl(request.getAvatarUrl());
         }

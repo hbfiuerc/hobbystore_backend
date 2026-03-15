@@ -1,13 +1,14 @@
 package com.tungnx.hobbystore.service;
 
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
+import java.io.IOException;
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.util.Map;
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
 
 @Service
 public class CloudinaryService {
@@ -26,7 +27,7 @@ public class CloudinaryService {
     public String uploadFile(MultipartFile file) {
         try {
             Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
-            return (String) uploadResult.get("secure_url"); // Trả về link ảnh HTTPS
+            return (String) uploadResult.get("secure_url"); 
         } catch (IOException e) {
             throw new RuntimeException("Lỗi upload ảnh: " + e.getMessage());
         }

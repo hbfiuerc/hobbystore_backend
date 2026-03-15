@@ -47,7 +47,7 @@ public class Order {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status")
-    private OrderStatus status; // PENDING, COMPLETED...
+    private OrderStatus status; 
 
     @Column(name = "payment_method") 
     private String paymentMethod;
@@ -56,11 +56,10 @@ public class Order {
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @ManyToOne
-    @JoinColumn(name = "user_id") // Ánh xạ vào cột user_id trong database
+    @JoinColumn(name = "user_id") 
     private User user;
 
-    // Quan hệ 1-N: Một đơn hàng có nhiều sản phẩm
-    // CascadeType.ALL: Khi lưu Order, tự động lưu luôn OrderItems
+    // 1-N
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<OrderItem> items = new ArrayList<>();
 }

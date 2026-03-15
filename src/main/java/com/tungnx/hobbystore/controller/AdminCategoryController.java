@@ -43,14 +43,12 @@ public class AdminCategoryController {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
         
-        // Cập nhật các trường 
-        
         category.setSlug(categoryDetails.getSlug()); 
         
         return ResponseEntity.ok(categoryRepository.save(category));
     }
 
-    // XÓA (Cảnh báo: Nếu danh mục đã có sản phẩm, xóa sẽ bị lỗi khóa ngoại SQL)
+    // XÓA 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
         if(productRepository.existsByCategoryId(id)) {

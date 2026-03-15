@@ -13,7 +13,7 @@ public class OrderHistoryDTO {
     private String status;
     private String recipientName;
     
-    // Thông tin sản phẩm đại diện (để hiển thị "Gundam Aerial và 3 sản phẩm khác")
+    
     private String firstProductName;
     private String firstProductImage;
     private int totalItems;

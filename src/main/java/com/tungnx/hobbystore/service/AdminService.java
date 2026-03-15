@@ -36,15 +36,15 @@ public class AdminService {
     public Map<String, Object> getDashboardStats(int year) {
         Map<String, Object> stats = new HashMap<>();
 
-        // 1. Doanh thu theo tháng (Biểu đồ cột)
+        // Doanh thu theo tháng (Biểu đồ cột)
         List<MonthlyRevenue> revenueByMonth = orderRepository.getMonthlyRevenue(year);
         stats.put("revenueByMonth", revenueByMonth);
 
-        // 2. Tỷ lệ trạng thái đơn hàng (Biểu đồ tròn)
+        // Tỷ lệ trạng thái đơn hàng (Biểu đồ tròn)
         List<OrderStatusStat> orderStatusStats = orderRepository.getOrderStatusStats();
         stats.put("orderStatusStats", orderStatusStats);
 
-        // 3. Các con số tổng quan (Cards)
+        // Các con số tổng quan (Cards)
         stats.put("totalUsers", userRepository.count());
         stats.put("totalProducts", productRepository.count());
         
@@ -57,7 +57,7 @@ public class AdminService {
     @PostMapping("/upload")
     public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file) {
         String imageUrl = cloudinaryService.uploadFile(file);
-        // Trả về URL để Frontend hiển thị hoặc lưu vào list ảnh
+        
         return ResponseEntity.ok(imageUrl);
     }
 }

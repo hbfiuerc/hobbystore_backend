@@ -42,9 +42,9 @@ public class AuthService {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
-    // Xử lý Đăng ký (FR1)
+    // Xử lý Đăng ký
     public String register(RegisterRequest request) {
-        // 1. Kiểm tra trùng lặp
+        // Kiểm tra trùng lặp
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new RuntimeException("Username đã tồn tại!");
         }
@@ -52,16 +52,16 @@ public class AuthService {
             throw new RuntimeException("Email đã tồn tại!");
         }
 
-        // 2. Tạo User mới
+        // Tạo User mới
         User user = new User();
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setFullName(request.getFullName());
         
-        // 3. Mã hóa mật khẩu trước khi lưu (NFR3)
+        // Mã hóa mật khẩu trước khi lưu (NFR3)
         user.setPassword(passwordEncoder.encode(request.getPassword()));
 
-        // 4. Gán quyền mặc định là USER
+        // Gán quyền mặc định là USER
         Role roles = roleRepository.findByName("ROLE_USER").get(); 
         user.setRoles(Collections.singleton(roles));
 
@@ -69,9 +69,9 @@ public class AuthService {
         return "Đăng ký thành công!";
     }
 
-    // Xử lý Đăng nhập (FR2)
+    // Xử lý Đăng nhập
     public String login(LoginRequest request) {
-        // 1. Xác thực (như cũ)
+        // Xác thực 
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getUsername(),
@@ -80,10 +80,10 @@ public class AuthService {
         );
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        // 2. SINH TOKEN (Phần mới thêm vào)
+        // SINH TOKEN
         String token = jwtTokenProvider.generateToken(authentication);
 
-        // 3. Trả về Token cho client
+        // Trả về Token cho client
         return token;
     }
 
@@ -93,15 +93,15 @@ public class AuthService {
         String name = (String) googleInfo.get("name");
         String picture = (String) googleInfo.get("picture");
 
-        // 1. Tìm user trong Database theo email
+        // Tìm user trong Database theo email
         Optional<User> userOptional = userRepository.findByEmail(email);
         User user;
 
         if (userOptional.isPresent()) {
-            // 2. NẾU ĐÃ CÓ TÀI KHOẢN: Lấy thông tin ra
+            // NẾU ĐÃ CÓ TÀI KHOẢN: Lấy thông tin ra
             user = userOptional.get();
         } else {
-            // 3. NẾU CHƯA CÓ: Tạo tài khoản mới hoàn toàn tự động
+            // NẾU CHƯA CÓ: Tạo tài khoản mới hoàn toàn tự động
             user = new User();
             user.setEmail(email);
             
@@ -125,7 +125,7 @@ public class AuthService {
             user = userRepository.save(user);
         }
 
-        // 4. Sinh JWT Token bằng JwtUtils 
+        // Sinh JWT Token bằng JwtUtils 
         return jwtTokenProvider.generateTokenFromUsername(user.getUsername());
     }
 }

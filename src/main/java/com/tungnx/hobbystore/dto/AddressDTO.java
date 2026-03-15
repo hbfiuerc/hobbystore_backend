@@ -12,7 +12,7 @@ public class AddressDTO {
     private String district;
     private Boolean isDefault;
     
-    // Helper method để hiển thị chuỗi địa chỉ đầy đủ (cho tiện)
+    
     public String getFullAddress() {
         return String.format("%s, %s, %s", addressLine, district, city);
     }

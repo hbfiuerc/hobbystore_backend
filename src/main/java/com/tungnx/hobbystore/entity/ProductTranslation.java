@@ -1,7 +1,14 @@
 package com.tungnx.hobbystore.entity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.EmbeddedId;
+import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.MapsId;
+import jakarta.persistence.Table;
 import lombok.Data;
 
 @Data
@@ -21,10 +28,10 @@ public class ProductTranslation {
     @Column(name = "pre_order_terms", columnDefinition = "TEXT")
     private String preOrderTerms;
 
-    // Quan hệ ngược lại với Product
+    
     @ManyToOne
-    @MapsId("productId") // Map phần productId trong Key với cột product_id
+    @MapsId("productId") 
     @JoinColumn(name = "product_id")
-    @JsonBackReference // Tránh lỗi vòng lặp vô hạn khi chuyển sang JSON
+    @JsonBackReference 
     private Product product;
 }

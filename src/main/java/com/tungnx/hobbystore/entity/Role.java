@@ -1,6 +1,11 @@
 package com.tungnx.hobbystore.entity;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.Data;
 
 @Data
@@ -12,5 +17,5 @@ public class Role {
     private Long id;
 
     @Column(length = 20, nullable = false, unique = true)
-    private String name; // Ví dụ: ROLE_USER, ROLE_ADMIN
+    private String name;
 }

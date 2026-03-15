@@ -27,7 +27,7 @@ public class AdminOrderController {
     // 1. Lấy tất cả đơn hàng
     @GetMapping
     public ResponseEntity<?> getAllOrders() {
-        // Lấy list giảm dần theo ID (đơn mới nhất lên đầu)
+        // Lấy list giảm dần theo ID để đơn mới nhất hiện lên đầu
         List<Order> orders = orderRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         return ResponseEntity.ok(orders);
     }
@@ -35,7 +35,7 @@ public class AdminOrderController {
     // 2. Cập nhật trạng thái
     @PutMapping("/{id}/status")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        String newStatus = body.get("status"); // Lấy status từ JSON gửi lên
+        String newStatus = body.get("status");
 
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng!"));

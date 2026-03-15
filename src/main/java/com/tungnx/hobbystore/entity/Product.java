@@ -44,33 +44,33 @@ public class Product {
     private Integer stockQuantity;
 
     @Enumerated(EnumType.STRING)
-    private ProductStatus status; // PRE_ORDER, IN_STOCK...
+    private ProductStatus status; 
 
-    // Quan hệ 1-N với bảng Translation
+    // 1-N 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
-    @EqualsAndHashCode.Exclude // tránh lỗi khi Lombok tạo mã hash
-    @ToString.Exclude          // tránh lỗi đệ quy vô hạn khi in log
+    @EqualsAndHashCode.Exclude 
+    @ToString.Exclude         
     private List<ProductTranslation> translations = new ArrayList<>();
 
-    // --- BỔ SUNG THÊM: Quan hệ với Image ---
+    
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private List<ProductImage> images = new ArrayList<>(); // Khởi tạo list rỗng để tránh NullPointerException
+    private List<ProductImage> images = new ArrayList<>(); 
 
-    // Mối quan hệ 1 sản phẩm thuộc 1 Hãng
+    // 1 n
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "manufacturer_id")
     private Manufacturer manufacturer;
 
-    // Mối quan hệ 1 sản phẩm thuộc 1 Series
+    // 1 n
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "series_id")
     private Series series;
 
-    // Mối quan hệ 1 sản phẩm thuộc 1 Danh mục
+    // 1 n
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;

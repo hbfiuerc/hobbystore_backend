@@ -13,17 +13,17 @@ import jakarta.persistence.criteria.JoinType;
 
 public class ProductSpecification {
 
-    // 1. Lọc theo từ khóa (Tìm trong tên Đa ngôn ngữ HOẶC mã SKU)
+    // 1. Lọc theo từ khóa 
     public static Specification<Product> hasKeyword(String keyword) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(keyword)) return null;
 
-            // Dùng LEFT JOIN để không bỏ sót sản phẩm chưa có bản dịch
+            
             Join<Product, ProductTranslation> translations = root.join("translations", JoinType.LEFT);
             
             String searchKeyword = "%" + keyword.toLowerCase() + "%";
             
-            // SQL: WHERE lower(translation.name) LIKE %keyword% OR lower(product.sku) LIKE %keyword%
+            
             return criteriaBuilder.or(
                     criteriaBuilder.like(criteriaBuilder.lower(translations.get("name")), searchKeyword),
                     criteriaBuilder.like(criteriaBuilder.lower(root.get("sku")), searchKeyword)
@@ -46,7 +46,7 @@ public class ProductSpecification {
         };
     }
 
-    // 3. Lọc theo Danh mục (Dùng Slug thay vì ID)
+    // 3. Lọc theo Danh mục 
     public static Specification<Product> hasCategorySlug(String categorySlug) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(categorySlug)) return null;
@@ -54,7 +54,7 @@ public class ProductSpecification {
         };
     }
 
-    // 4. Lọc theo Series (Tác phẩm)
+    // 4. Lọc theo Series 
     public static Specification<Product> hasSeriesSlug(String seriesSlug) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(seriesSlug)) return null;
@@ -62,7 +62,7 @@ public class ProductSpecification {
         };
     }
 
-    // 5. Lọc theo Hãng sản xuất (Dùng ID)
+    // 5. Lọc theo Hãng sản xuất 
     public static Specification<Product> hasManufacturerId(Long manufacturerId) {
         return (root, query, criteriaBuilder) -> {
             if (manufacturerId == null) return null;

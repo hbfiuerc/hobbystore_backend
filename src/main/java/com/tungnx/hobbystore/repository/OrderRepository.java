@@ -15,8 +15,8 @@ import com.tungnx.hobbystore.entity.Order;
 
 public interface OrderRepository extends JpaRepository<Order, Long>{
     
-    // 1. Thống kê doanh thu theo tháng trong một năm cụ thể
-    // Chỉ tính các đơn hàng đã hoàn tất (COMPLETED)
+    // Thống kê
+    // Chỉ tính các đơn hàng đã hoàn tất 
     @Query("SELECT MONTH(o.createdAt) as month, SUM(o.finalAmount) as totalAmount " +
            "FROM Order o " +
            "WHERE YEAR(o.createdAt) = :year AND o.status = 'COMPLETED' " +
@@ -24,13 +24,13 @@ public interface OrderRepository extends JpaRepository<Order, Long>{
            "ORDER BY MONTH(o.createdAt) ASC")
     List<MonthlyRevenue> getMonthlyRevenue(@Param("year") int year);
 
-    // 2. Đếm số lượng đơn hàng theo trạng thái
+    // Đếm số lượng đơn hàng theo trạng thái
     @Query("SELECT o.status as status, COUNT(o) as count " +
            "FROM Order o " +
            "GROUP BY o.status")
     List<OrderStatusStat> getOrderStatusStats();
     
-    // 3. Lấy doanh thu của ngày hôm nay (Dùng cho Card hiển thị nhanh)
+    // Lấy doanh thu của ngày hôm nay 
     @Query("SELECT SUM(o.finalAmount) FROM Order o WHERE DATE(o.createdAt) = CURRENT_DATE AND o.status = 'COMPLETED'")
     Double getTodayRevenue();
 

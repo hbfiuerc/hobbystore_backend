@@ -19,8 +19,6 @@ import io.jsonwebtoken.security.Keys;
 @Component
 public class JwtTokenProvider {
 
-    // Đoạn mã bí mật này nên đặt trong application.properties
-    // Đây là key demo, bạn nên dùng chuỗi dài hơn và bảo mật hơn
     @Value("${app.jwt-secret:DayLaMotChuoiBiMatRatDaiCanPhaiDuocMaHoaBase64DayLaMotChuoiBiMatRatDaiCanPhaiDuocMaHoaBase64}")
     private String jwtSecret;
 

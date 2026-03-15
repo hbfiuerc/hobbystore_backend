@@ -51,7 +51,7 @@ public class AdminProductService {
             product.getTranslations().size(); 
             product.getTranslations().clear(); 
             
-            // Xóa mảng ảnh cũ (xóa khi người dùng thực sự có chọn ảnh mới để tải lên)
+            // Xóa mảng ảnh cũ 
             if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
                 product.getImages().size(); 
                 product.getImages().clear();
@@ -63,7 +63,7 @@ public class AdminProductService {
             product.setImages(new ArrayList<>());
         }
 
-        // 1. Cập nhật thông tin cơ bản
+        // Cập nhật thông tin 
         product.setSku(sku);
         product.setPriceJpy(priceJpy);
         product.setPriceVnd(priceVnd);
@@ -79,12 +79,11 @@ public class AdminProductService {
             product.setCategory(categoryRepository.findById(categoryId).orElse(null));
         }
 
-        // Đảm bảo sinh ra ID trước khi chèn bảng phụ
         if (product.getId() == null) {
             product = productRepository.save(product);
         }
 
-        // 2. Thêm bản dịch
+        // Thêm bản dịch
         ProductTranslation viTranslation = new ProductTranslation();
         viTranslation.setId(new ProductTranslationKey(product.getId(), "vi"));
         viTranslation.setProduct(product);
@@ -101,7 +100,7 @@ public class AdminProductService {
             product.getTranslations().add(jaTranslation);
         }
 
-        // 3. Upload ảnh lên Cloudinary
+        // Upload ảnh lên Cloudinary
         if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
             for (int i = 0; i < images.size(); i++) {
                 MultipartFile file = images.get(i);
@@ -112,14 +111,14 @@ public class AdminProductService {
                     pImage.setImageUrl(imageUrl);
                     pImage.setProduct(product);
                     pImage.setDisplayOrder(i);
-                    pImage.setIsThumbnail(i == 0); // Ảnh đầu tiên làm ảnh bìa
+                    pImage.setIsThumbnail(i == 0); 
                     
                     product.getImages().add(pImage);
                 }
             }
         }
 
-        // 4. Chốt hạ toàn bộ xuống Database
+        // lưu Database
         return productRepository.save(product);
     }
 

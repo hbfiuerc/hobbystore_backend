@@ -58,7 +58,7 @@ public class AuthController {
             String realToken = authService.googleLogin(googleInfo);
             
             Map<String, Object> response = new HashMap<>();
-            response.put("accessToken", realToken); // Trả về Token xịn
+            response.put("accessToken", realToken); 
             response.put("user", googleInfo); 
             
             return ResponseEntity.ok(response);

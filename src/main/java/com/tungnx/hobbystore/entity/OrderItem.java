@@ -34,8 +34,8 @@ public class OrderItem {
     private Integer quantity;
 
     @Column(name = "price_at_purchase")
-    private BigDecimal priceAtPurchase; // Snapshot giá
+    private BigDecimal priceAtPurchase; 
 
     @Column(name = "product_name_snapshot")
-    private String productNameSnapshot; // Snapshot tên
+    private String productNameSnapshot; 
 }

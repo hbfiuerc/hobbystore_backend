@@ -22,14 +22,13 @@ public class DataSeeder implements CommandLineRunner {
             roleRepository.save(userRole);
         }
 
-        // Tương tự với ROLE_ADMIN
+        
         if (roleRepository.findByName("ROLE_ADMIN").isEmpty()) {
             Role adminRole = new Role();
             adminRole.setName("ROLE_ADMIN");
             roleRepository.save(adminRole);
         }
         
-        // Tương tự với ROLE_VENDOR (nếu đồ án của bạn có người bán hàng)
         if (roleRepository.findByName("ROLE_VENDOR").isEmpty()) {
             Role vendorRole = new Role();
             vendorRole.setName("ROLE_VENDOR");

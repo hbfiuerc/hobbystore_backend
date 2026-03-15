@@ -19,7 +19,7 @@ public class ProductController {
     @Autowired
     private ProductService productService;
 
-    // API: GET /api/products (Gộp chung Lấy danh sách & Lọc/Tìm kiếm)
+    // API: GET /api/products 
     @GetMapping
     public ResponseEntity<?> getProducts(
             @RequestParam(required = false) String keyword,
@@ -32,7 +32,6 @@ public class ProductController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "vi") String lang) {
         
-        // Gọi thẳng hàm searchProducts trong Service và truyền đủ các tham số mới
         return ResponseEntity.ok(productService.searchProducts(
                 keyword, categorySlug, seriesSlug, manufacturerId, minPrice, maxPrice, page, size, lang));
     }

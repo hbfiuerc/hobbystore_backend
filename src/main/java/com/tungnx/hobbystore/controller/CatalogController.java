@@ -27,12 +27,10 @@ public class CatalogController {
     private SeriesRepository seriesRepository;
 
     // API: GET /api/catalog/menu
-    // Chức năng: Trả về toàn bộ Danh mục, Hãng và Series cùng lúc
     @GetMapping("/menu")
     public ResponseEntity<?> getMenuData() {
         Map<String, Object> menuData = new HashMap<>();
         
-        // Lấy tất cả dữ liệu từ 3 bảng
         menuData.put("categories", categoryRepository.findAll());
         menuData.put("manufacturers", manufacturerRepository.findAll());
         menuData.put("series", seriesRepository.findAll());
