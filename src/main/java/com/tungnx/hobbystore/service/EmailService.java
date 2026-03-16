@@ -65,4 +65,13 @@ public class EmailService {
             System.err.println("Failed to send email: " + e.getMessage());
         }
     }
+
+    public void sendOtpEmail(String toEmail, String otp) {
+        org.springframework.mail.SimpleMailMessage message = new org.springframework.mail.SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setSubject("Mã xác thực đăng ký tài khoản - JP Shuminatsu");
+        message.setText("Chào bạn,\n\nMã xác thực (OTP) để đăng ký tài khoản của bạn là: " + otp + "\n\nVui lòng không chia sẻ mã này cho bất kỳ ai.\n\nTrân trọng,\nĐội ngũ JP Shuminatsu");
+        
+        mailSender.send(message);
+    }
 }

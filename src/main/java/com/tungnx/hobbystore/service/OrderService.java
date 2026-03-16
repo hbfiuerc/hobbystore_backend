@@ -173,6 +173,19 @@ public class OrderService {
             itemDto.setQuantity(item.getQuantity());
             itemDto.setPrice(item.getPriceAtPurchase());
             itemDto.setSubTotal(item.getPriceAtPurchase().multiply(BigDecimal.valueOf(item.getQuantity())));
+            
+            
+            if (item.getProduct() != null && item.getProduct().getImages() != null && !item.getProduct().getImages().isEmpty()) {
+                // Ưu tiên tìm ảnh được đánh dấu là Thumbnail, nếu không có thì lấy ảnh đầu tiên
+                String imageUrl = item.getProduct().getImages().stream()
+                    .filter(img -> img.getIsThumbnail() != null && img.getIsThumbnail())
+                    .map(img -> img.getImageUrl())
+                    .findFirst()
+                    .orElse(item.getProduct().getImages().get(0).getImageUrl());
+                
+                itemDto.setProductImage(imageUrl);
+            }
+
             return itemDto;
         }).toList(); 
 
@@ -211,5 +224,40 @@ public class OrderService {
                 emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
             }
         }
+    }
+
+
+    @Transactional
+    public void cancelMyOrder(Long orderId) {
+        // Tìm đơn hàng
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng!"));
+
+        // Kiểm tra quyền (Chỉ chủ nhân đơn hàng mới được hủy)
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        User currentUser = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new RuntimeException("Lỗi xác thực user"));
+
+        if (!order.getUser().getId().equals(currentUser.getId())) {
+            throw new RuntimeException("Bạn không có quyền hủy đơn hàng này!");
+        }
+
+        // Kiểm tra trạng thái (Chỉ được hủy khi PENDING)
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new RuntimeException("Chỉ có thể hủy đơn hàng khi ở trạng thái Chờ xử lý!");
+        }
+
+        // Hoàn lại số lượng tồn kho cho sản phẩm
+        for (OrderItem item : order.getItems()) {
+            Product product = item.getProduct();
+            if (product != null) {
+                product.setStockQuantity(product.getStockQuantity() + item.getQuantity());
+                productRepository.save(product);
+            }
+        }
+
+        // 5. Cập nhật trạng thái thành CANCELLED
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.save(order);
     }
 }

@@ -13,7 +13,10 @@ import org.springframework.web.client.RestTemplate;
 
 import com.tungnx.hobbystore.dto.LoginRequest;
 import com.tungnx.hobbystore.dto.RegisterRequest;
+import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.service.AuthService;
+import com.tungnx.hobbystore.service.EmailService;
+import com.tungnx.hobbystore.service.OtpService;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -22,9 +25,40 @@ public class AuthController {
     @Autowired
     private AuthService authService;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private OtpService otpService;
+
+    @Autowired
+    private EmailService emailService;
+
+    @PostMapping("/send-otp")
+    public ResponseEntity<?> sendOtp(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        if (email == null || email.isEmpty()) {
+            return ResponseEntity.badRequest().body("Vui lòng cung cấp email!");
+        }
+        
+        // Kiểm tra xem email đã bị ai dùng chưa
+        if (userRepository.existsByEmail(email)) {
+            return ResponseEntity.badRequest().body("Email này đã được đăng ký!");
+        }
+
+        // Tạo và gửi mã
+        String otp = otpService.generateOtp(email);
+        emailService.sendOtpEmail(email, otp);
+        
+        return ResponseEntity.ok("Mã xác thực đã được gửi đến email của bạn!");
+    }
+
     // API Đăng ký: POST /api/auth/register
     @PostMapping("/register")
     public ResponseEntity<?> registerUser(@RequestBody RegisterRequest request) {
+        if (!otpService.validateOtp(request.getEmail(), request.getOtp())) {
+            return ResponseEntity.badRequest().body("Mã xác thực không hợp lệ hoặc đã hết hạn!");
+        }
         try {
             return ResponseEntity.ok(authService.register(request));
         } catch (RuntimeException e) {

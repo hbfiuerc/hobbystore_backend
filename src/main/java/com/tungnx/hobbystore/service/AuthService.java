@@ -57,6 +57,7 @@ public class AuthService {
         user.setUsername(request.getUsername());
         user.setEmail(request.getEmail());
         user.setFullName(request.getFullName());
+        user.setPhone_number(request.getPhoneNumber());
         
         // Mã hóa mật khẩu trước khi lưu (NFR3)
         user.setPassword(passwordEncoder.encode(request.getPassword()));
