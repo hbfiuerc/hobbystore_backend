@@ -72,10 +72,15 @@ public class AuthService {
 
     // Xử lý Đăng nhập
     public String login(LoginRequest request) {
-        // Xác thực 
+        
+         
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("Email không tồn tại trong hệ thống!"));
+
+        //Xác thực Username từ DB để kiểm tra mật khẩu
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
-                        request.getUsername(),
+                        user.getUsername(), 
                         request.getPassword()
                 )
         );

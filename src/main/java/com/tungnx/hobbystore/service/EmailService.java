@@ -74,4 +74,13 @@ public class EmailService {
         
         mailSender.send(message);
     }
+
+    public void sendPasswordResetOtpEmail(String toEmail, String otp) {
+        org.springframework.mail.SimpleMailMessage message = new org.springframework.mail.SimpleMailMessage();
+        message.setTo(toEmail);
+        message.setSubject("Mã xác thực lấy lại mật khẩu - JP Shuminatsu");
+        message.setText("Chào bạn,\n\nBạn vừa yêu cầu đặt lại mật khẩu. Mã xác thực (OTP) của bạn là: " + otp + "\n\nNếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này và bảo mật tài khoản của bạn.\n\nTrân trọng,\nĐội ngũ JP Shuminatsu");
+        
+        mailSender.send(message);
+    }
 }
