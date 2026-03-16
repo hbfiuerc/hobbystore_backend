@@ -44,7 +44,10 @@ public class Product {
     private Integer stockQuantity;
 
     @Enumerated(EnumType.STRING)
-    private ProductStatus status; 
+    private ProductStatus status =ProductStatus.IN_STOCK; 
+
+    @Column(name = "condition_rank")
+    private String condition_rank;
 
     // 1-N 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

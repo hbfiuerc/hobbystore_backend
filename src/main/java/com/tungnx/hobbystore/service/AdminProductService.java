@@ -12,6 +12,7 @@ import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.ProductTranslationKey;
+import com.tungnx.hobbystore.enums.ProductStatus;
 import com.tungnx.hobbystore.repository.CategoryRepository;
 import com.tungnx.hobbystore.repository.ManufacturerRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
@@ -41,7 +42,7 @@ public class AdminProductService {
     public Product saveProductWithImages(
             Long id, String sku, BigDecimal priceJpy, BigDecimal priceVnd, Integer stockQuantity,
             String nameVi, String descVi, String nameJa, String descJa, Long manufacturerId, 
-            Long seriesId, Long categoryId, List<MultipartFile> images) {
+            Long seriesId, Long categoryId, String status, String conditionRank,List<MultipartFile> images) {
 
         Product product;
         if (id != null) {
@@ -81,6 +82,17 @@ public class AdminProductService {
 
         if (product.getId() == null) {
             product = productRepository.save(product);
+        }
+
+        if (status != null && !status.isEmpty()) {
+            product.setStatus(ProductStatus.valueOf(status)); 
+        } else if (id == null) {
+            product.setStatus(ProductStatus.IN_STOCK); 
+        }
+
+        
+        if (conditionRank != null && !conditionRank.isEmpty()) {
+            product.setCondition_rank(conditionRank); 
         }
 
         // Thêm bản dịch

@@ -32,14 +32,18 @@ public class ChatbotService {
             // danh sách sản phẩm
             List<Product> products = productRepository.findAll();
             StringBuilder productInfo = new StringBuilder();
+            
             for (Product p : products) {
                 String productName = "Sản phẩm chưa có tên";
                 if (p.getTranslations() != null && !p.getTranslations().isEmpty()) {
                     productName = p.getTranslations().get(0).getName(); 
                 }
+                
+                String statusText = (p.getStatus() != null) ? p.getStatus().name() : "CHƯA_CẬP_NHẬT";
+
                 productInfo.append("- ").append(productName)
                            .append(" (Giá: ").append(p.getPriceVnd()).append(" VNĐ, ")
-                           .append("Trạng thái: ").append(p.getStatus().name()).append(")\n");
+                           .append("Trạng thái: ").append(statusText).append(")\n");
             }
 
             // Tạo Prompt 
