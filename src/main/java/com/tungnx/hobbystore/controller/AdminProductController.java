@@ -1,9 +1,11 @@
 package com.tungnx.hobbystore.controller;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -42,6 +44,7 @@ public class AdminProductController {
             
             @RequestParam(required = false) String status, 
             @RequestParam(required = false) String conditionRank,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate releaseDate,
             
             @RequestPart(value = "images", required = false) List<MultipartFile> images) { 
 
@@ -49,7 +52,7 @@ public class AdminProductController {
         return ResponseEntity.ok(adminProductService.saveProductWithImages(
                 id, sku, priceJpy, priceVnd, stockQuantity, 
                 nameVi, descVi, nameJa, descJa, manufacturerId, 
-                seriesId, categoryId, status, conditionRank, images));
+                seriesId, categoryId, status, conditionRank,releaseDate, images));
     }
 
     @DeleteMapping("/{id}")

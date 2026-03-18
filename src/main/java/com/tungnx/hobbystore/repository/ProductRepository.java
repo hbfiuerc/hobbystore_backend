@@ -18,4 +18,7 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     public boolean existsByManufacturerId(Long id);
 
     public boolean existsBySeriesId(Long id);
+
+    @Query("SELECT p FROM Product p WHERE p.id IN (SELECT w.productId FROM Wishlist w WHERE w.userId = :userId)")
+    List<Product> findProductsInWishlist(@Param("userId") Long userId);
 }

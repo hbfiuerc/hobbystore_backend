@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.entity;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,6 +49,9 @@ public class Product {
 
     @Column(name = "condition_rank")
     private String condition_rank;
+
+    @Column(name = "release_date")
+    private LocalDate releaseDate;
 
     // 1-N 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

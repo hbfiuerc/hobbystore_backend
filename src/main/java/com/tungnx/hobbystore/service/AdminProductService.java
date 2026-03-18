@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,7 +43,7 @@ public class AdminProductService {
     public Product saveProductWithImages(
             Long id, String sku, BigDecimal priceJpy, BigDecimal priceVnd, Integer stockQuantity,
             String nameVi, String descVi, String nameJa, String descJa, Long manufacturerId, 
-            Long seriesId, Long categoryId, String status, String conditionRank,List<MultipartFile> images) {
+            Long seriesId, Long categoryId, String status, String conditionRank,LocalDate releaseDate,List<MultipartFile> images) {
 
         Product product;
         if (id != null) {
@@ -90,6 +91,10 @@ public class AdminProductService {
             product.setStatus(ProductStatus.IN_STOCK); 
         }
 
+        if (releaseDate != null) {
+            product.setReleaseDate(releaseDate);
+        }
+
         
         if (conditionRank != null && !conditionRank.isEmpty()) {
             product.setCondition_rank(conditionRank); 
@@ -130,7 +135,7 @@ public class AdminProductService {
             }
         }
 
-        // lưu Database
+        
         return productRepository.save(product);
     }
 
