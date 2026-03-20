@@ -24,40 +24,104 @@ public class EmailService {
     public void sendOrderConfirmation(String toEmail, Order order) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
-            // true = multipart (cho phép gửi HTML, đính kèm file)
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             
-            helper.setFrom("noreply@hobbystore.com");
+            helper.setFrom("noreply@shuminatsu.com"); // Đổi email gửi đi cho chuyên nghiệp
             helper.setTo(toEmail);
-            
-            helper.setSubject("Xác nhận đơn hàng / ご注文の確認 #" + order.getId());
+            helper.setSubject("Xác nhận đơn hàng / ご注文の確認 #" + order.getId() + " - SHUMINATSU");
 
-            // Tạo nội dung HTML
-            StringBuilder htmlContent = new StringBuilder();
-            htmlContent.append("<html><body>");
-            htmlContent.append("<h2>Cảm ơn bạn đã đặt hàng tại Japanese Hobby Store!</h2>");
-            htmlContent.append("<h3>ご注文ありがとうございます (Cảm ơn quý khách)</h3>");
-            htmlContent.append("<p>Mã đơn hàng: <b>#").append(order.getId()).append("</b></p>");
-            htmlContent.append("<p>Tổng tiền: <b style='color:red;'>").append(order.getFinalAmount()).append(" VND</b></p>");
+            // Format tiền tệ
+            java.text.DecimalFormat formatter = new java.text.DecimalFormat("###,###,### đ");
+
+            // Tạo nội dung HTML với CSS Inline (bắt buộc cho Email)
+            StringBuilder html = new StringBuilder();
+            html.append("<!DOCTYPE html><html><head><style>")
+                .append("body { font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px; color: #333; }")
+                .append(".container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }")
+                .append(".header { background-color: #d9232d; color: #ffffff; text-align: center; padding: 20px; }")
+                .append(".header h1 { margin: 0; font-size: 24px; letter-spacing: 1px; }")
+                .append(".header p { margin: 5px 0 0 0; font-size: 14px; opacity: 0.9; }")
+                .append(".content { padding: 30px; }")
+                .append(".order-info { background-color: #f9f9f9; padding: 15px; border-radius: 6px; margin-bottom: 20px; border-left: 4px solid #d9232d; }")
+                .append(".order-info p { margin: 5px 0; font-size: 14px; }")
+                .append(".product-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }")
+                .append(".product-table th { background-color: #f0f0f0; padding: 10px; text-align: left; font-size: 14px; border-bottom: 2px solid #ddd; }")
+                .append(".product-table td { padding: 10px; border-bottom: 1px solid #eee; font-size: 14px; }")
+                .append(".summary-box { border-top: 2px solid #ddd; padding-top: 15px; text-align: right; }")
+                .append(".summary-row { margin-bottom: 8px; font-size: 14px; }")
+                .append(".total-row { font-size: 18px; font-weight: bold; color: #d9232d; margin-top: 15px; }")
+                .append(".footer { background-color: #f4f4f4; text-align: center; padding: 20px; font-size: 12px; color: #777; border-top: 1px solid #ddd; }")
+                .append("</style></head><body>");
+
+            html.append("<div class='container'>");
             
-            htmlContent.append("<table border='1' cellpadding='5' style='border-collapse: collapse;'>");
-            htmlContent.append("<tr><th>Sản phẩm</th><th>Số lượng</th><th>Giá</th></tr>");
-            
+            // Header
+            html.append("<div class='header'>")
+                .append("<h1>SHUMINATSU</h1>")
+                .append("<p>Mô Hình & Đồ Chơi Nhật Bản</p>")
+                .append("</div>");
+
+            // Lời chào & Thông tin đơn
+            html.append("<div class='content'>")
+                .append("<h2 style='color:#d9232d; font-size:18px; text-align:center;'>CẢM ƠN BẠN ĐÃ ĐẶT HÀNG!</h2>")
+                .append("<p style='text-align:center; font-size:14px; color:#555;'>ご注文ありがとうございます</p>")
+                .append("<p>Chào <b>").append(order.getRecipientName()).append("</b>,</p>")
+                .append("<p>Shuminatsu đã nhận được yêu cầu đặt hàng của bạn. Dưới đây là thông tin chi tiết:</p>")
+                
+                .append("<div class='order-info'>")
+                .append("<p><b>Mã đơn hàng:</b> #").append(order.getId()).append("</p>")
+                .append("<p><b>Ngày đặt:</b> ").append(order.getCreatedAt().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))).append("</p>")
+                .append("<p><b>Thanh toán:</b> ").append(order.getPaymentMethod()).append("</p>")
+                .append("<p><b>Giao đến:</b> ").append(order.getShippingAddress()).append("</p>")
+                .append("</div>");
+
+            // Bảng sản phẩm
+            html.append("<table class='product-table'>")
+                .append("<tr><th>Sản phẩm</th><th style='text-align:center;'>SL</th><th style='text-align:right;'>Đơn giá</th><th style='text-align:right;'>Thành tiền</th></tr>");
+
             for (OrderItem item : order.getItems()) {
-                htmlContent.append("<tr>");
-                htmlContent.append("<td>").append(item.getProductNameSnapshot()).append("</td>");
-                htmlContent.append("<td>").append(item.getQuantity()).append("</td>");
-                htmlContent.append("<td>").append(item.getPriceAtPurchase()).append("</td>");
-                htmlContent.append("</tr>");
+                java.math.BigDecimal itemPrice = item.getPriceAtPurchase() != null ? item.getPriceAtPurchase() : java.math.BigDecimal.ZERO;
+                long itemTotal = itemPrice.longValue() * item.getQuantity();
+                
+                html.append("<tr>")
+                    .append("<td>").append(item.getProductNameSnapshot()).append("</td>")
+                    .append("<td style='text-align:center;'>").append(item.getQuantity()).append("</td>")
+                    .append("<td style='text-align:right;'>").append(formatter.format(itemPrice)).append("</td>")
+                    .append("<td style='text-align:right;'><b>").append(formatter.format(itemTotal)).append("</b></td>")
+                    .append("</tr>");
             }
-            htmlContent.append("</table>");
-            
-            htmlContent.append("<br/><p>Chúng tôi sẽ sớm liên hệ để giao hàng.</p>");
-            htmlContent.append("<p><i>Hàng Pre-order sẽ được cập nhật trạng thái khi về kho Việt Nam.</i></p>");
-            htmlContent.append("</body></html>");
+            html.append("</table>");
 
-            helper.setText(htmlContent.toString(), true); // true = gửi dưới dạng HTML
+            // Tổng kết Dòng tiền (Logic Pre-order)
+            java.math.BigDecimal paid = order.getPaidAmount() != null ? order.getPaidAmount() : java.math.BigDecimal.ZERO;
+            java.math.BigDecimal finalAmount = order.getFinalAmount() != null ? order.getFinalAmount() : java.math.BigDecimal.ZERO;
+            java.math.BigDecimal remaining = order.getRemainingAmount() != null ? order.getRemainingAmount() : finalAmount.subtract(paid);
 
+            html.append("<div class='summary-box'>")
+                .append("<div class='summary-row'>Tổng giá trị đơn hàng: <b>").append(formatter.format(finalAmount)).append("</b></div>")
+                .append("<div class='summary-row'>Phí vận chuyển: <b>Miễn phí</b></div>");
+
+            if (paid.compareTo(finalAmount) >= 0) {
+                html.append("<div class='total-row' style='color:#28a745;'>ĐÃ THANH TOÁN 100%</div>");
+            } else if (paid.compareTo(java.math.BigDecimal.ZERO) > 0) {
+                html.append("<div class='summary-row' style='color:#0d6efd;'>Khách đã cọc: <b>- ").append(formatter.format(paid)).append("</b></div>")
+                    .append("<div class='total-row'>SỐ TIỀN CẦN THU THÊM (COD): ").append(formatter.format(remaining)).append("</div>");
+            } else {
+                html.append("<div class='total-row'>TỔNG CẦN THU (COD): ").append(formatter.format(finalAmount)).append("</div>");
+            }
+            html.append("</div>"); // Đóng summary-box
+
+            html.append("</div>"); // Đóng content
+
+            // Footer
+            html.append("<div class='footer'>")
+                .append("<p>Nếu có bất kỳ thắc mắc nào, vui lòng liên hệ Hotline: 0988.917.360 hoặc truy cập website shuminatsu.vn.</p>")
+                .append("<p><i>Lưu ý: Đối với hàng Pre-order, hệ thống sẽ tự động gửi email thông báo khi hàng về đến kho Việt Nam.</i></p>")
+                .append("</div>")
+                .append("</div>") // Đóng container
+                .append("</body></html>");
+
+            helper.setText(html.toString(), true); 
             mailSender.send(message);
             System.out.println("Email sent successfully to " + toEmail);
 

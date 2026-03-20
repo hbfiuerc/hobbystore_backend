@@ -48,10 +48,21 @@ public class Product {
     private ProductStatus status =ProductStatus.IN_STOCK; 
 
     @Column(name = "condition_rank")
-    private String condition_rank;
+    private String conditionRank;
 
     @Column(name = "release_date")
     private LocalDate releaseDate;
+
+    @Column(name = "is_preorder")
+    private Boolean isPreorder = false;
+
+    // Ngày dự kiến hàng về
+    @Column(name = "expected_release_date")
+    private LocalDate expectedReleaseDate;
+
+    // Số tiền cọc tối thiểu
+    @Column(name = "deposit_amount")
+    private BigDecimal depositAmount;
 
     // 1-N 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

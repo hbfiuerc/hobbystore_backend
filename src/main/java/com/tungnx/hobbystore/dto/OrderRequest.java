@@ -1,5 +1,6 @@
 package com.tungnx.hobbystore.dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import lombok.Data;
@@ -11,6 +12,13 @@ public class OrderRequest {
     private String phone;
     private String address;
     private String paymentMethod;
+    private Boolean isPreorder;
+    private String paymentOption;
+    private String couponCode;
+    private BigDecimal discountAmount;
+
+    // số tiền thực trả qua VNPay
+    private BigDecimal amountPaid;
     private List<OrderItemRequest> items;
 
     @Data

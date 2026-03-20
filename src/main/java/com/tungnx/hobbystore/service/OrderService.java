@@ -47,13 +47,16 @@ public class OrderService {
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng!"));
+
+        if (Boolean.TRUE.equals(request.getIsPreorder()) && "COD".equalsIgnoreCase(request.getPaymentMethod())) {
+            throw new RuntimeException("Đơn hàng Pre-order (Đặt trước) bắt buộc phải thanh toán cọc.");
+        }
         order.setUser(currentUser);
 
         order.setRecipientName(request.getRecipientName());
         order.setRecipientPhone(request.getPhone());
         order.setShippingAddress(request.getAddress());
         order.setPaymentMethod(request.getPaymentMethod());
-        order.setStatus(OrderStatus.PENDING);
 
         BigDecimal totalAmount = BigDecimal.ZERO;
 
@@ -82,8 +85,40 @@ public class OrderService {
             BigDecimal lineTotal = product.getPriceVnd().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
             totalAmount = totalAmount.add(lineTotal);
         }
+        
         order.setTotalAmount(totalAmount);
-        order.setFinalAmount(totalAmount);
+
+        BigDecimal discountAmount = request.getDiscountAmount() != null ? request.getDiscountAmount() : BigDecimal.ZERO;
+        order.setCouponCode(request.getCouponCode());
+        order.setDiscountAmount(discountAmount);
+
+        // Tiền cuối cùng = Tiền gốc - Tiền giảm giá
+        BigDecimal finalAmount = totalAmount.subtract(discountAmount);
+        // Đảm bảo không bị âm tiền
+        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) {
+            finalAmount = BigDecimal.ZERO;
+        }
+        order.setFinalAmount(finalAmount);
+
+        // XỬ LÝ PRE-ORDER VÀ DÒNG TIỀN
+        if (Boolean.TRUE.equals(request.getIsPreorder())) {
+            if ("DEPOSIT".equals(request.getPaymentOption())) {
+                // Khách chọn CỌC: Set PENDING_DEPOSIT chờ VNPay
+                order.setStatus(OrderStatus.PENDING_DEPOSIT); 
+                order.setPaidAmount(BigDecimal.ZERO); 
+                order.setRemainingAmount(totalAmount); // Nợ nguyên cục, sẽ trừ khi VNPay trả về
+            } else {
+                // Khách mua Pre-order nhưng trả FULL tiền: Set PENDING chờ VNPay
+                order.setStatus(OrderStatus.PENDING); 
+                order.setPaidAmount(BigDecimal.ZERO);
+                order.setRemainingAmount(BigDecimal.ZERO); // Không nợ
+            }
+        } else {
+            // Đơn hàng bình thường
+            order.setStatus(OrderStatus.PENDING);
+            order.setPaidAmount(BigDecimal.ZERO);
+            order.setRemainingAmount(BigDecimal.ZERO);
+        }
         
         Order savedOrder = orderRepository.save(order);
 
@@ -91,13 +126,10 @@ public class OrderService {
                                  !savedOrder.getPaymentMethod().equalsIgnoreCase("COD");
 
         if (!isOnlinePayment) {
-            // Lấy email thật từ User đang đăng nhập để gửi thư
             String customerEmail = currentUser.getEmail(); 
             if (customerEmail != null && !customerEmail.isEmpty()) {
                 emailService.sendOrderConfirmation(customerEmail, savedOrder);
             }
-            
-            // thong báo cho Admin
             sendOrderNotificationToAdmin(savedOrder, false);
         }
 
@@ -165,6 +197,10 @@ public class OrderService {
         dto.setShippingAddress(order.getShippingAddress());
         dto.setPaymentMethod(order.getPaymentMethod()); 
         dto.setFinalAmount(order.getFinalAmount());
+        dto.setPaidAmount(order.getPaidAmount());
+        dto.setRemainingAmount(order.getRemainingAmount());
+        dto.setCouponCode(order.getCouponCode());
+        dto.setDiscountAmount(order.getDiscountAmount());
         
         List<OrderDetailDTO.OrderItemDetailDTO> itemDTOs = order.getItems().stream().map(item -> {
             OrderDetailDTO.OrderItemDetailDTO itemDto = new OrderDetailDTO.OrderItemDetailDTO();
@@ -210,16 +246,66 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng ID: " + orderId));
 
-        if (order.getStatus() == OrderStatus.PENDING) {
-            //Cập nhật trạng thái
-            order.setStatus(OrderStatus.CONFIRMED); 
+        BigDecimal discountAmount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
+
+        // 🌟 TRƯỜNG HỢP 1: ĐƠN HÀNG CÓ CỌC PRE-ORDER
+        if (order.getStatus() == OrderStatus.PENDING_DEPOSIT) {
+            order.setStatus(OrderStatus.DEPOSITED); 
+            
+            // Tính số tiền CẦN THU THỰC TẾ (chưa trừ voucher)
+            BigDecimal exactDepositAmount = BigDecimal.ZERO;
+            
+            for (OrderItem item : order.getItems()) {
+                Product product = item.getProduct();
+                BigDecimal itemTotalPrice = item.getPriceAtPurchase().multiply(BigDecimal.valueOf(item.getQuantity()));
+                
+                boolean isProductPreorder = Boolean.TRUE.equals(product.getIsPreorder()) || 
+                                            (product.getStatus() != null && "PRE_ORDER".equals(product.getStatus().name()));
+                
+                if (isProductPreorder) {
+                    BigDecimal depositPerItem = product.getDepositAmount() != null 
+                            ? product.getDepositAmount() 
+                            : item.getPriceAtPurchase().multiply(new BigDecimal("0.5"));
+                            
+                    exactDepositAmount = exactDepositAmount.add(depositPerItem.multiply(BigDecimal.valueOf(item.getQuantity())));
+                } else {
+                    exactDepositAmount = exactDepositAmount.add(itemTotalPrice);
+                }
+            }
+            
+            // 🌟 LOGIC CHUẨN: Áp dụng Voucher vào số tiền Cọc
+            // Trừ thẳng voucher vào số tiền khách cần thanh toán ngay lúc này qua VNPAY
+            BigDecimal actualPaid = exactDepositAmount.subtract(discountAmount);
+            if (actualPaid.compareTo(BigDecimal.ZERO) < 0) {
+                actualPaid = BigDecimal.ZERO;
+            }
+
+            // Tiền còn nợ (COD) = Tổng bill (đã giảm) - Tiền cọc (đã giảm)
+            BigDecimal remaining = order.getFinalAmount().subtract(actualPaid);
+
+            order.setPaidAmount(actualPaid);
+            order.setRemainingAmount(remaining);
+            
             orderRepository.save(order);
 
-            // Thôgn báo Admin
+            // Thông báo Admin & Gửi Email
             sendOrderNotificationToAdmin(order, true);
-            order.getItems().size(); 
+            if (order.getUser() != null && order.getUser().getEmail() != null) {
+                emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
+            }
+        } 
+        // 🌟 TRƯỜNG HỢP 2: ĐƠN THƯỜNG HOẶC THANH TOÁN TRẢ FULL 100%
+        else if (order.getStatus() == OrderStatus.PENDING) {
+            order.setStatus(OrderStatus.CONFIRMED); 
+            
+            // Khách trả Full -> Trả đúng số finalAmount (Đã trừ voucher ở hàm createOrder)
+            order.setPaidAmount(order.getFinalAmount()); 
+            order.setRemainingAmount(BigDecimal.ZERO);   // Không còn nợ
+            
+            orderRepository.save(order);
 
-            // Gửi Email 
+            // Thông báo Admin & Gửi Email
+            sendOrderNotificationToAdmin(order, true);
             if (order.getUser() != null && order.getUser().getEmail() != null) {
                 emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
             }

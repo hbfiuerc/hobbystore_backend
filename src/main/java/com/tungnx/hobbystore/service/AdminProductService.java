@@ -97,7 +97,7 @@ public class AdminProductService {
 
         
         if (conditionRank != null && !conditionRank.isEmpty()) {
-            product.setCondition_rank(conditionRank); 
+            product.setConditionRank(conditionRank); 
         }
 
         // Thêm bản dịch

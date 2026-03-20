@@ -35,7 +35,7 @@ public class ProductService {
         map.put("stock_quantity", product.getStockQuantity());
         map.put("status", product.getStatus());
         map.put("releaseDate", product.getReleaseDate());
-        map.put("condition_rank", product.getCondition_rank());
+        map.put("condition_rank", product.getConditionRank());
 
         // Xử lý hình ảnh 
         String thumbnail = null;

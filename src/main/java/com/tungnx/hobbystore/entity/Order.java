@@ -50,7 +50,21 @@ public class Order {
     private OrderStatus status; 
 
     @Column(name = "payment_method") 
-    private String paymentMethod;
+    private String paymentMethod; 
+
+    @Column(name = "coupon_code")
+    private String couponCode;
+
+    @Column(name = "discount_amount")
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    // Tổng tiền khách ĐÃ thanh toán (Tiền cọc)
+    @Column(name = "paid_amount")
+    private BigDecimal paidAmount = BigDecimal.ZERO;
+
+    // Tổng tiền khách CÒN NỢ (Tổng đơn - Tiền cọc)
+    @Column(name = "remaining_amount")
+    private BigDecimal remainingAmount;
 
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();

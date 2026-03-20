@@ -8,5 +8,8 @@ public enum OrderStatus {
     WAREHOUSE_VN,
     SHIPPING_USER,
     COMPLETED,
-    CANCELLED
+    CANCELLED,
+    PENDING_DEPOSIT, // Chờ cọc 
+    DEPOSITED,       // Đã cọc
+    READY_TO_SHIP
 }

@@ -11,6 +11,10 @@ public class OrderDetailDTO {
     private Long id;
     private LocalDateTime createdAt;
     private String status;
+    private BigDecimal paidAmount;
+    private BigDecimal remainingAmount;
+    private String couponCode;
+    private BigDecimal discountAmount;
     
     // Thông tin người nhận
     private String recipientName;
