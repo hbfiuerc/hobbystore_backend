@@ -105,7 +105,7 @@ public class AddressService {
     // Helper functions
     private void mapDtoToEntity(AddressDTO dto, Address entity) {
         entity.setRecipientName(dto.getRecipientName());
-        entity.setPhone(dto.getPhone());
+        entity.setPhoneNumber(dto.getPhone());
         entity.setAddressLine(dto.getAddressLine());
         entity.setCity(dto.getCity());
         entity.setDistrict(dto.getDistrict());
@@ -115,7 +115,7 @@ public class AddressService {
         AddressDTO dto = new AddressDTO();
         dto.setId(entity.getId());
         dto.setRecipientName(entity.getRecipientName());
-        dto.setPhone(entity.getPhone());
+        dto.setPhone(entity.getPhoneNumber());
         dto.setAddressLine(entity.getAddressLine());
         dto.setCity(entity.getCity());
         dto.setDistrict(entity.getDistrict());

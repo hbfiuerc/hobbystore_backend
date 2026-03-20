@@ -25,13 +25,14 @@ public class Address {
     private String recipientName;
 
     @Column(name = "phone_number", nullable = false)
-    private String phone;
+    private String phoneNumber;
 
     @Column(name = "address_line", nullable = false)
     private String addressLine; 
 
     private String city;        
     private String district;   
+    private String ward;
     
     @Column(name = "is_default")
     private Boolean isDefault = false;
