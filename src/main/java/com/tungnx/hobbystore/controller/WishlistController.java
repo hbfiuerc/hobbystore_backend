@@ -62,7 +62,7 @@ public class WishlistController {
 
     @GetMapping("/my-wishlist")
     public ResponseEntity<?> getMyWishlist() {
-        User user = getCurrentUser(); // Hàm getCurrentUser() chúng ta đã viết ở bài trước
+        User user = getCurrentUser(); 
         return ResponseEntity.ok(productRepository.findProductsInWishlist(user.getId()));
     }
 }

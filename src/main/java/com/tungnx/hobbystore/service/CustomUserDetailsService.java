@@ -1,5 +1,6 @@
 package com.tungnx.hobbystore.service;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -21,21 +22,30 @@ public class CustomUserDetailsService implements UserDetailsService {
     private UserRepository userRepository;
 
     @Override
-    public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        // Tìm user trong DB bằng username
-        User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy user: " + username));
+    public UserDetails loadUserByUsername(String loginIdentifier) throws UsernameNotFoundException {
+        
+        Optional<User> userOptional;
 
-        // Convert danh sách Role của mình thành Authority của Spring Security
-        // Spring Security cần quyền dạng "ROLE_ADMIN", "ROLE_USER"...
+        // KIỂM TRA THÔNG MINH: Nếu chuỗi nhập vào có chữ '@', ưu tiên tìm theo Email.
+        // Ngược lại, tìm theo Username.
+        if (loginIdentifier != null && loginIdentifier.contains("@")) {
+            userOptional = userRepository.findByEmail(loginIdentifier);
+        } else {
+            userOptional = userRepository.findByUsername(loginIdentifier);
+        }
+
+        // Lấy User ra, nếu không thấy thì ném lỗi
+        User user = userOptional.orElseThrow(() -> 
+                new UsernameNotFoundException("Không tìm thấy người dùng với thông tin: " + loginIdentifier));
+
+        // Lấy danh sách Quyền (Roles)
         Set<GrantedAuthority> authorities = user.getRoles().stream()
                 .map(role -> new SimpleGrantedAuthority(role.getName()))
                 .collect(Collectors.toSet());
 
-        // Trả về đối tượng User của Spring Security 
-        
+        // Trả về UserDetails cho Spring Security
         return new org.springframework.security.core.userdetails.User(
-                user.getUsername(),
+                user.getUsername(), // Chú ý: Spring Security luôn coi thuộc tính chính là username
                 user.getPassword(),
                 authorities
         );

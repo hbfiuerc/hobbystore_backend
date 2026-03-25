@@ -2,6 +2,7 @@ package com.tungnx.hobbystore.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,11 +34,13 @@ public class AdminManufacturerController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> createManufacturer(@RequestBody Manufacturer manufacturer) {     
         return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateManufacturer(@PathVariable Long id, @RequestBody Manufacturer manufacturerDetails) {
         Manufacturer manufacturer = manufacturerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Manufacturer not found"));
@@ -47,6 +50,7 @@ public class AdminManufacturerController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> deleteManufacturer(@PathVariable Long id) {
         if(productRepository.existsByManufacturerId(id)) {
             return ResponseEntity.badRequest().body("Không thể xóa nhà sản xuất vì vẫn còn sản phẩm thuộc nhà sản xuất này");

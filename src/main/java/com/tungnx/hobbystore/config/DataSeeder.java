@@ -15,7 +15,6 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // Kiểm tra xem trong DB đã có ROLE_USER chưa, nếu chưa thì thêm mới
         if (roleRepository.findByName("ROLE_USER").isEmpty()) {
             Role userRole = new Role();
             userRole.setName("ROLE_USER");
@@ -29,10 +28,10 @@ public class DataSeeder implements CommandLineRunner {
             roleRepository.save(adminRole);
         }
         
-        if (roleRepository.findByName("ROLE_VENDOR").isEmpty()) {
-            Role vendorRole = new Role();
-            vendorRole.setName("ROLE_VENDOR");
-            roleRepository.save(vendorRole);
+        if (roleRepository.findByName("ROLE_STAFF").isEmpty()) {
+            Role staffRole = new Role();
+            staffRole.setName("ROLE_STAFF");
+            roleRepository.save(staffRole);
         }
     }
 }

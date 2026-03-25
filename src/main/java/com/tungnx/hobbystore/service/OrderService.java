@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,11 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 import com.tungnx.hobbystore.dto.OrderDetailDTO;
 import com.tungnx.hobbystore.dto.OrderHistoryDTO;
 import com.tungnx.hobbystore.dto.OrderRequest;
+import com.tungnx.hobbystore.entity.Cart;
+import com.tungnx.hobbystore.entity.CartItem;
 import com.tungnx.hobbystore.entity.Order;
 import com.tungnx.hobbystore.entity.OrderItem;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.User;
 import com.tungnx.hobbystore.enums.OrderStatus;
+import com.tungnx.hobbystore.repository.CartItemRepository;
+import com.tungnx.hobbystore.repository.CartRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
@@ -38,103 +43,139 @@ public class OrderService {
     private UserRepository userRepository;
 
     @Autowired
+    private CartRepository cartRepository;
+
+    @Autowired
+    private CartItemRepository cartItemRepository;
+
+    @Autowired
     private org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     @Transactional
-    public Order createOrder(OrderRequest request) {
-        Order order = new Order();
+public Order createOrder(OrderRequest request) {
+    Order order = new Order();
 
-        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
-        User currentUser = userRepository.findByUsername(currentUsername)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng!"));
+    
+    String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+    User currentUser = userRepository.findByUsername(currentUsername)
+            .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng!"));
 
-        if (Boolean.TRUE.equals(request.getIsPreorder()) && "COD".equalsIgnoreCase(request.getPaymentMethod())) {
-            throw new RuntimeException("Đơn hàng Pre-order (Đặt trước) bắt buộc phải thanh toán cọc.");
-        }
-        order.setUser(currentUser);
+    
+    List<CartItem> itemsToProcess = new ArrayList<>();
+    Cart dbCart = null; 
 
-        order.setRecipientName(request.getRecipientName());
-        order.setRecipientPhone(request.getPhone());
-        order.setShippingAddress(request.getAddress());
-        order.setPaymentMethod(request.getPaymentMethod());
-
-        BigDecimal totalAmount = BigDecimal.ZERO;
-
-        for (OrderRequest.OrderItemRequest itemRequest : request.getItems()) {
-            Product product = productRepository.findById(itemRequest.getProductId())
-                    .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại!"));
-
-            if (product.getStockQuantity() < itemRequest.getQuantity()) {
-                throw new RuntimeException("Sản phẩm " + product.getSku() + " không đủ hàng!");
-            }
-
-            product.setStockQuantity(product.getStockQuantity() - itemRequest.getQuantity());
-            productRepository.save(product);
-
-            OrderItem orderItem = new OrderItem();
-            orderItem.setOrder(order);
-            orderItem.setProduct(product);
-            orderItem.setQuantity(itemRequest.getQuantity());
-            
-            orderItem.setPriceAtPurchase(product.getPriceVnd());
-            orderItem.setProductNameSnapshot(product.getTranslations().isEmpty() 
-                ? "Unknown" : product.getTranslations().get(0).getName());
-
-            order.getItems().add(orderItem);
-
-            BigDecimal lineTotal = product.getPriceVnd().multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
-            totalAmount = totalAmount.add(lineTotal);
-        }
+    if (request.getItems() != null && !request.getItems().isEmpty()) {
         
-        order.setTotalAmount(totalAmount);
-
-        BigDecimal discountAmount = request.getDiscountAmount() != null ? request.getDiscountAmount() : BigDecimal.ZERO;
-        order.setCouponCode(request.getCouponCode());
-        order.setDiscountAmount(discountAmount);
-
-        // Tiền cuối cùng = Tiền gốc - Tiền giảm giá
-        BigDecimal finalAmount = totalAmount.subtract(discountAmount);
-        // Đảm bảo không bị âm tiền
-        if (finalAmount.compareTo(BigDecimal.ZERO) < 0) {
-            finalAmount = BigDecimal.ZERO;
+        for (OrderRequest.OrderItemRequest itemReq : request.getItems()) {
+            Product p = productRepository.findById(itemReq.getProductId())
+                    .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại"));
+            
+            CartItem tempItem = new CartItem();
+            tempItem.setProduct(p);
+            tempItem.setQuantity(itemReq.getQuantity());
+            itemsToProcess.add(tempItem);
         }
-        order.setFinalAmount(finalAmount);
+    } else {
+        
+        dbCart = cartRepository.findByUserId(currentUser.getId())
+                .orElseThrow(() -> new RuntimeException("Giỏ hàng của bạn đang trống!"));
+        
+        itemsToProcess.addAll(dbCart.getCartItems());
+        
+        if (itemsToProcess.isEmpty()) {
+            throw new RuntimeException("Giỏ hàng trống, không có gì để thanh toán");
+        }
+    }
 
-        // XỬ LÝ PRE-ORDER VÀ DÒNG TIỀN
-        if (Boolean.TRUE.equals(request.getIsPreorder())) {
-            if ("DEPOSIT".equals(request.getPaymentOption())) {
-                // Khách chọn CỌC: Set PENDING_DEPOSIT chờ VNPay
-                order.setStatus(OrderStatus.PENDING_DEPOSIT); 
-                order.setPaidAmount(BigDecimal.ZERO); 
-                order.setRemainingAmount(totalAmount); // Nợ nguyên cục, sẽ trừ khi VNPay trả về
-            } else {
-                // Khách mua Pre-order nhưng trả FULL tiền: Set PENDING chờ VNPay
-                order.setStatus(OrderStatus.PENDING); 
-                order.setPaidAmount(BigDecimal.ZERO);
-                order.setRemainingAmount(BigDecimal.ZERO); // Không nợ
-            }
+    
+    order.setUser(currentUser);
+    order.setRecipientName(request.getRecipientName());
+    order.setRecipientPhone(request.getPhone());
+    order.setShippingAddress(request.getAddress());
+    order.setPaymentMethod(request.getPaymentMethod());
+
+    
+    if (Boolean.TRUE.equals(request.getIsPreorder()) && "COD".equalsIgnoreCase(request.getPaymentMethod())) {
+        throw new RuntimeException("Đơn hàng Pre-order bắt buộc phải thanh toán cọc qua VNPay.");
+    }
+
+    BigDecimal totalAmount = BigDecimal.ZERO;
+
+    
+    for (CartItem cartItem : itemsToProcess) {
+        Product product = cartItem.getProduct();
+        int quantity = cartItem.getQuantity();
+
+        if (product.getStockQuantity() < quantity) {
+            throw new RuntimeException("Sản phẩm " + product.getSku() + " không đủ hàng!");
+        }
+
+        
+        product.setStockQuantity(product.getStockQuantity() - quantity);
+        productRepository.save(product);
+
+        
+        OrderItem orderItem = new OrderItem();
+        orderItem.setOrder(order);
+        orderItem.setProduct(product);
+        orderItem.setQuantity(quantity);
+        orderItem.setPriceAtPurchase(product.getPriceVnd());
+        orderItem.setProductNameSnapshot(product.getTranslations().isEmpty() 
+            ? "Product Name" : product.getTranslations().get(0).getName());
+
+        order.getItems().add(orderItem);
+
+        BigDecimal lineTotal = product.getPriceVnd().multiply(BigDecimal.valueOf(quantity));
+        totalAmount = totalAmount.add(lineTotal);
+    }
+
+    
+    order.setTotalAmount(totalAmount);
+    BigDecimal discount = request.getDiscountAmount() != null ? request.getDiscountAmount() : BigDecimal.ZERO;
+    order.setCouponCode(request.getCouponCode());
+    order.setDiscountAmount(discount);
+    
+    BigDecimal finalAmt = totalAmount.subtract(discount);
+    order.setFinalAmount(finalAmt.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : finalAmt);
+
+   
+    if (Boolean.TRUE.equals(request.getIsPreorder())) {
+        if ("DEPOSIT".equals(request.getPaymentOption())) {
+            order.setStatus(OrderStatus.PENDING_DEPOSIT);
+            order.setPaidAmount(BigDecimal.ZERO);
+            order.setRemainingAmount(totalAmount);
         } else {
-            // Đơn hàng bình thường
             order.setStatus(OrderStatus.PENDING);
             order.setPaidAmount(BigDecimal.ZERO);
             order.setRemainingAmount(BigDecimal.ZERO);
         }
-        
-        Order savedOrder = orderRepository.save(order);
-
-        boolean isOnlinePayment = savedOrder.getPaymentMethod() != null && 
-                                 !savedOrder.getPaymentMethod().equalsIgnoreCase("COD");
-
-        if (!isOnlinePayment) {
-            String customerEmail = currentUser.getEmail(); 
-            if (customerEmail != null && !customerEmail.isEmpty()) {
-                emailService.sendOrderConfirmation(customerEmail, savedOrder);
-            }
-            sendOrderNotificationToAdmin(savedOrder, false);
-        }
-
-        return savedOrder;
+    } else {
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaidAmount(BigDecimal.ZERO);
+        order.setRemainingAmount(BigDecimal.ZERO);
     }
+
+    
+    Order savedOrder = orderRepository.save(order);
+
+    
+    if (dbCart != null) {
+        dbCart.getCartItems().clear();
+        cartRepository.save(dbCart);
+    }
+
+    
+    boolean isOnlinePayment = savedOrder.getPaymentMethod() != null && 
+                             !savedOrder.getPaymentMethod().equalsIgnoreCase("COD");
+    if (!isOnlinePayment) {
+        if (currentUser.getEmail() != null) {
+            emailService.sendOrderConfirmation(currentUser.getEmail(), savedOrder);
+        }
+        sendOrderNotificationToAdmin(savedOrder, false);
+    }
+
+    return savedOrder;
+}
 
     public void sendOrderNotificationToAdmin(Order order, boolean isPaid) {
         java.util.Map<String, Object> notifPayload = new java.util.HashMap<>();
@@ -144,7 +185,7 @@ public class OrderService {
         notifPayload.put("isPaid", isPaid);
         notifPayload.put("time", java.time.LocalTime.now().toString());
 
-        // Báo tín hiệu cho React
+        
         messagingTemplate.convertAndSend("/topic/admin-notifications", notifPayload);
     }
 
@@ -212,7 +253,7 @@ public class OrderService {
             
             
             if (item.getProduct() != null && item.getProduct().getImages() != null && !item.getProduct().getImages().isEmpty()) {
-                // Ưu tiên tìm ảnh được đánh dấu là Thumbnail, nếu không có thì lấy ảnh đầu tiên
+                
                 String imageUrl = item.getProduct().getImages().stream()
                     .filter(img -> img.getIsThumbnail() != null && img.getIsThumbnail())
                     .map(img -> img.getImageUrl())
@@ -248,11 +289,11 @@ public class OrderService {
 
         BigDecimal discountAmount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
 
-        // 🌟 TRƯỜNG HỢP 1: ĐƠN HÀNG CÓ CỌC PRE-ORDER
+        
         if (order.getStatus() == OrderStatus.PENDING_DEPOSIT) {
             order.setStatus(OrderStatus.DEPOSITED); 
             
-            // Tính số tiền CẦN THU THỰC TẾ (chưa trừ voucher)
+            
             BigDecimal exactDepositAmount = BigDecimal.ZERO;
             
             for (OrderItem item : order.getItems()) {
@@ -273,14 +314,13 @@ public class OrderService {
                 }
             }
             
-            // 🌟 LOGIC CHUẨN: Áp dụng Voucher vào số tiền Cọc
-            // Trừ thẳng voucher vào số tiền khách cần thanh toán ngay lúc này qua VNPAY
+            
             BigDecimal actualPaid = exactDepositAmount.subtract(discountAmount);
             if (actualPaid.compareTo(BigDecimal.ZERO) < 0) {
                 actualPaid = BigDecimal.ZERO;
             }
 
-            // Tiền còn nợ (COD) = Tổng bill (đã giảm) - Tiền cọc (đã giảm)
+            
             BigDecimal remaining = order.getFinalAmount().subtract(actualPaid);
 
             order.setPaidAmount(actualPaid);
@@ -288,23 +328,23 @@ public class OrderService {
             
             orderRepository.save(order);
 
-            // Thông báo Admin & Gửi Email
+            
             sendOrderNotificationToAdmin(order, true);
             if (order.getUser() != null && order.getUser().getEmail() != null) {
                 emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
             }
         } 
-        // 🌟 TRƯỜNG HỢP 2: ĐƠN THƯỜNG HOẶC THANH TOÁN TRẢ FULL 100%
+        
         else if (order.getStatus() == OrderStatus.PENDING) {
             order.setStatus(OrderStatus.CONFIRMED); 
             
-            // Khách trả Full -> Trả đúng số finalAmount (Đã trừ voucher ở hàm createOrder)
+            
             order.setPaidAmount(order.getFinalAmount()); 
-            order.setRemainingAmount(BigDecimal.ZERO);   // Không còn nợ
+            order.setRemainingAmount(BigDecimal.ZERO);   
             
             orderRepository.save(order);
 
-            // Thông báo Admin & Gửi Email
+            
             sendOrderNotificationToAdmin(order, true);
             if (order.getUser() != null && order.getUser().getEmail() != null) {
                 emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
@@ -315,11 +355,11 @@ public class OrderService {
 
     @Transactional
     public void cancelMyOrder(Long orderId) {
-        // Tìm đơn hàng
+        
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng!"));
 
-        // Kiểm tra quyền (Chỉ chủ nhân đơn hàng mới được hủy)
+        
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
         User currentUser = userRepository.findByUsername(currentUsername)
                 .orElseThrow(() -> new RuntimeException("Lỗi xác thực user"));
@@ -328,12 +368,12 @@ public class OrderService {
             throw new RuntimeException("Bạn không có quyền hủy đơn hàng này!");
         }
 
-        // Kiểm tra trạng thái (Chỉ được hủy khi PENDING)
+        
         if (order.getStatus() != OrderStatus.PENDING) {
             throw new RuntimeException("Chỉ có thể hủy đơn hàng khi ở trạng thái Chờ xử lý!");
         }
 
-        // Hoàn lại số lượng tồn kho cho sản phẩm
+        
         for (OrderItem item : order.getItems()) {
             Product product = item.getProduct();
             if (product != null) {
@@ -342,7 +382,7 @@ public class OrderService {
             }
         }
 
-        // 5. Cập nhật trạng thái thành CANCELLED
+        
         order.setStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
     }

@@ -2,6 +2,7 @@ package com.tungnx.hobbystore.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,11 +32,13 @@ public class AdminSeriesController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> createSeries(@RequestBody Series series) {
         return ResponseEntity.ok(seriesRepository.save(series));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateSeries(@PathVariable Long id, @RequestBody Series seriesDetails) {
         Series series = seriesRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy Series"));
@@ -46,6 +49,7 @@ public class AdminSeriesController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> deleteSeries(@PathVariable Long id) {
         if(productRepository.existsBySeriesId(id)) {
             return ResponseEntity.badRequest().body("Không thể xóa Series vì vẫn còn sản phẩm thuộc Series này");

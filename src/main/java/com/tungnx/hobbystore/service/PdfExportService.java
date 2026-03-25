@@ -51,7 +51,7 @@ public class PdfExportService {
 
         DecimalFormat formatter = new DecimalFormat("###,###,### VND");
 
-        // 🌟 1. HEADER: TÊN THƯƠNG HIỆU SHUMINATSU VÀ THÔNG TIN CHUNG
+        
         PdfPTable headerTable = new PdfPTable(2);
         headerTable.setWidthPercentage(100);
         headerTable.setWidths(new float[]{1f, 1f});
@@ -89,7 +89,7 @@ public class PdfExportService {
         document.add(new LineSeparator(1f, 100f, Color.LIGHT_GRAY, Element.ALIGN_CENTER, -5f));
         document.add(new Paragraph(" "));
 
-        // 🌟 2. THÔNG TIN KHÁCH HÀNG
+        // THÔNG TIN KHÁCH HÀNG
         document.add(new Paragraph("THÔNG TIN KHÁCH HÀNG", boldFont));
         document.add(new Paragraph("Người nhận: " + order.getRecipientName(), normalFont));
         document.add(new Paragraph("Số điện thoại: " + order.getRecipientPhone(), normalFont));
@@ -97,7 +97,7 @@ public class PdfExportService {
         document.add(new Paragraph("Phương thức thanh toán: " + order.getPaymentMethod(), normalFont));
         document.add(new Paragraph(" "));
 
-        // 🌟 3. BẢNG DANH SÁCH SẢN PHẨM
+        // BẢNG DANH SÁCH SẢN PHẨM
         PdfPTable table = new PdfPTable(4);
         table.setWidthPercentage(100);
         table.setWidths(new float[]{5f, 1.5f, 2.5f, 3f}); 
@@ -141,7 +141,7 @@ public class PdfExportService {
         });
         document.add(table);
 
-        // 🌟 4. KHU VỰC DÒNG TIỀN (PRE-ORDER LOGIC)
+        // KHU VỰC DÒNG TIỀN (PRE-ORDER LOGIC)
         PdfPTable summaryTable = new PdfPTable(2);
         summaryTable.setWidthPercentage(100);
         summaryTable.setWidths(new float[]{7f, 3f});
@@ -165,7 +165,7 @@ public class PdfExportService {
         }
         document.add(summaryTable);
 
-        // 🌟 5. LỜI CẢM ƠN
+        
         document.add(new Paragraph(" "));
         Paragraph thankYou = new Paragraph("Cảm ơn bạn đã tin tưởng và mua sắm tại Shuminatsu!", smallItalicFont);
         thankYou.setAlignment(Element.ALIGN_CENTER);

@@ -2,6 +2,7 @@ package com.tungnx.hobbystore.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,12 +34,14 @@ public class AdminCategoryController {
 
     
     @PostMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> createCategory(@RequestBody Category category) {
         return ResponseEntity.ok(categoryRepository.save(category));
     }
 
     
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateCategory(@PathVariable Long id, @RequestBody Category categoryDetails) {
         Category category = categoryRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
@@ -50,6 +53,7 @@ public class AdminCategoryController {
 
     // XÓA 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
         if(productRepository.existsByCategoryId(id)) {
             return ResponseEntity.badRequest().body("Không thể xóa danh mục vì vẫn còn sản phẩm thuộc danh mục này");
