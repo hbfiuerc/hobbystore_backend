@@ -40,7 +40,6 @@ public class PdfExportService {
             bf = BaseFont.createFont(BaseFont.HELVETICA, BaseFont.CP1252, BaseFont.NOT_EMBEDDED);
         }
 
-        // Tạo các kiểu chữ
         Font normalFont = new Font(bf, 12, Font.NORMAL, Color.BLACK);
         Font boldFont = new Font(bf, 12, Font.BOLD, Color.BLACK);
         Font titleFont = new Font(bf, 22, Font.BOLD, Color.RED);
@@ -89,7 +88,6 @@ public class PdfExportService {
         document.add(new LineSeparator(1f, 100f, Color.LIGHT_GRAY, Element.ALIGN_CENTER, -5f));
         document.add(new Paragraph(" "));
 
-        // THÔNG TIN KHÁCH HÀNG
         document.add(new Paragraph("THÔNG TIN KHÁCH HÀNG", boldFont));
         document.add(new Paragraph("Người nhận: " + order.getRecipientName(), normalFont));
         document.add(new Paragraph("Số điện thoại: " + order.getRecipientPhone(), normalFont));
@@ -97,7 +95,6 @@ public class PdfExportService {
         document.add(new Paragraph("Phương thức thanh toán: " + order.getPaymentMethod(), normalFont));
         document.add(new Paragraph(" "));
 
-        // BẢNG DANH SÁCH SẢN PHẨM
         PdfPTable table = new PdfPTable(4);
         table.setWidthPercentage(100);
         table.setWidths(new float[]{5f, 1.5f, 2.5f, 3f}); 
@@ -141,7 +138,6 @@ public class PdfExportService {
         });
         document.add(table);
 
-        // KHU VỰC DÒNG TIỀN (PRE-ORDER LOGIC)
         PdfPTable summaryTable = new PdfPTable(2);
         summaryTable.setWidthPercentage(100);
         summaryTable.setWidths(new float[]{7f, 3f});
@@ -154,7 +150,6 @@ public class PdfExportService {
         BigDecimal finalAmount = order.getFinalAmount() != null ? order.getFinalAmount() : BigDecimal.ZERO;
         BigDecimal remaining = order.getRemainingAmount() != null ? order.getRemainingAmount() : finalAmount.subtract(paid);
 
-        // Logic phân tích thanh toán
         if (paid.compareTo(finalAmount) >= 0) {
             addSummaryRow(summaryTable, "TÌNH TRẠNG:", "ĐÃ THANH TOÁN 100%", boldFont, greenBoldFont);
         } else if (paid.compareTo(BigDecimal.ZERO) > 0) {
@@ -175,7 +170,6 @@ public class PdfExportService {
         return baos.toByteArray();
     }
 
-    // Hàm phụ trợ tạo dòng tổng kết
     private void addSummaryRow(PdfPTable table, String label, String value, Font labelFont, Font valueFont) {
         PdfPCell labelCell = new PdfPCell(new Phrase(label, labelFont));
         labelCell.setBorder(Rectangle.NO_BORDER);

@@ -16,18 +16,15 @@ public class OrderDetailDTO {
     private String couponCode;
     private BigDecimal discountAmount;
     
-    // Thông tin người nhận
     private String recipientName;
     private String recipientPhone;
     private String shippingAddress;
     
-    // Thông tin thanh toán
     private String paymentMethod;
     private BigDecimal totalAmount;   
     private BigDecimal shippingFee;   
     private BigDecimal finalAmount;   
     
-    // Danh sách sản phẩm
     private List<OrderItemDetailDTO> items;
 
     @Data

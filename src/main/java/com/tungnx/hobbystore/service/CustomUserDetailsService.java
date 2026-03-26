@@ -26,26 +26,22 @@ public class CustomUserDetailsService implements UserDetailsService {
         
         Optional<User> userOptional;
 
-        // KIỂM TRA THÔNG MINH: Nếu chuỗi nhập vào có chữ '@', ưu tiên tìm theo Email.
-        // Ngược lại, tìm theo Username.
+        
         if (loginIdentifier != null && loginIdentifier.contains("@")) {
             userOptional = userRepository.findByEmail(loginIdentifier);
         } else {
             userOptional = userRepository.findByUsername(loginIdentifier);
         }
 
-        // Lấy User ra, nếu không thấy thì ném lỗi
         User user = userOptional.orElseThrow(() -> 
                 new UsernameNotFoundException("Không tìm thấy người dùng với thông tin: " + loginIdentifier));
 
-        // Lấy danh sách Quyền (Roles)
         Set<GrantedAuthority> authorities = user.getRoles().stream()
                 .map(role -> new SimpleGrantedAuthority(role.getName()))
                 .collect(Collectors.toSet());
 
-        // Trả về UserDetails cho Spring Security
         return new org.springframework.security.core.userdetails.User(
-                user.getUsername(), // Chú ý: Spring Security luôn coi thuộc tính chính là username
+                user.getUsername(), 
                 user.getPassword(),
                 authorities
         );

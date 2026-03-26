@@ -86,4 +86,50 @@ public class ChatbotService {
             return "Xin lỗi, hiện tại hệ thống AI của JP Hobby đang bận bảo trì một xíu. Bạn quay lại sau nhé! 🙇‍♀️";
         }
     }
+
+    public String generateBlogContent(String prompt) {
+        try {
+            // 1. Tạo Prompt chuyên biệt cho việc viết Blog cho Shuminatsu
+            String systemContext = "Bạn là một chuyên gia viết nội dung Content Marketing cho cửa hàng mô hình JP Hobby Store (Shuminatsu). " +
+                    "Hãy viết một bài Blog lôi cuốn, chuẩn SEO dựa trên chủ đề sau: " + prompt + "\n" +
+                    "YÊU CẦU BẮT BUỘC: Chỉ trả về nội dung bằng mã HTML thuần túy (sử dụng các thẻ <h2>, <h3>, <p>, <ul>, <li>, <strong>...). " +
+                    "Tuyệt đối không bọc kết quả trong thẻ markdown như ```html hay ```.";
+
+            // 2. Cấu hình payload y hệt hàm Chatbot của bạn
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+
+            Map<String, Object> textPart = new HashMap<>();
+            textPart.put("text", systemContext);
+
+            Map<String, Object> partsMap = new HashMap<>();
+            partsMap.put("parts", List.of(textPart));
+
+            Map<String, Object> requestBody = new HashMap<>();
+            requestBody.put("contents", List.of(partsMap));
+
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(requestBody, headers);
+
+            // 3. Gửi Request lấy dữ liệu
+            String fullUrl = apiUrl + apiKey;
+            Map<String, Object> response = restTemplate.postForObject(fullUrl, request, Map.class);
+
+            // 4. Bóc tách JSON
+            List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
+            Map<String, Object> content = (Map<String, Object>) candidates.get(0).get("content");
+            List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
+            
+            String aiContent = parts.get(0).get("text").toString();
+            
+            // Đề phòng Gemini vẫn cố tình nhét chữ ```html vào đầu cuối
+            aiContent = aiContent.replace("```html", "").replace("```", "").trim();
+            
+            return aiContent;
+
+        } catch (Exception e) {
+            System.err.println("Lỗi gọi Gemini API (Viết Blog): " + e.getMessage());
+            return "<p>Lỗi kết nối AI. Vui lòng tự viết nội dung nhé!</p>";
+        }
+    }
 }

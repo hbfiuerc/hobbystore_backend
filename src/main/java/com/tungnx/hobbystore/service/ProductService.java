@@ -27,7 +27,6 @@ public class ProductService {
     private Map<String, Object> convertToMap(Product product, String langCode) {
         Map<String, Object> map = new HashMap<>();
 
-        // Map các trường cơ bản
         map.put("id", product.getId());
         map.put("sku", product.getSku());
         map.put("price_vnd", product.getPriceVnd());
@@ -37,7 +36,6 @@ public class ProductService {
         map.put("releaseDate", product.getReleaseDate());
         map.put("condition_rank", product.getConditionRank());
 
-        // Xử lý hình ảnh 
         String thumbnail = null;
         if (product.getImages() != null && !product.getImages().isEmpty()) {
             thumbnail = product.getImages().stream()
@@ -48,7 +46,6 @@ public class ProductService {
         }
         map.put("thumbnail", thumbnail);
 
-        // Lấy toàn bộ danh sách ảnh
         List<String> imageUrls = new java.util.ArrayList<>();
         if (product.getImages() != null && !product.getImages().isEmpty()) {
             imageUrls = product.getImages().stream()
@@ -57,7 +54,6 @@ public class ProductService {
         }
         map.put("images", imageUrls);
 
-        // Xử lý Đa ngôn ngữ
         ProductTranslation selectedTranslation = null;
         if (product.getTranslations() != null) {
             selectedTranslation = product.getTranslations().stream()

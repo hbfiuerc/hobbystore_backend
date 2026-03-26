@@ -41,12 +41,11 @@ public class ReviewController {
         return userRepository.findByUsername(authentication.getName()).orElse(null);
     }
 
-    // 1. Lấy danh sách đánh giá của 1 sản phẩm (Ai cũng xem được)
+    
     @GetMapping("/product/{productId}")
     public ResponseEntity<?> getProductReviews(@PathVariable Long productId) {
         List<Review> reviews = reviewRepository.findByProductIdOrderByCreatedAtDesc(productId);
         
-        // Map lại dữ liệu cho Frontend dễ đọc (giấu thông tin mật của User)
         List<Map<String, Object>> result = new ArrayList<>();
         for (Review r : reviews) {
             Map<String, Object> map = new HashMap<>();
@@ -61,21 +60,17 @@ public class ReviewController {
         return ResponseEntity.ok(result);
     }
 
-    // 2. Kiểm tra xem User hiện tại có được phép đánh giá không
     @GetMapping("/can-review/{productId}")
     public ResponseEntity<Boolean> canReview(@PathVariable Long productId) {
         User user = getCurrentUser();
-        if (user == null) return ResponseEntity.ok(false); // Chưa đăng nhập
+        if (user == null) return ResponseEntity.ok(false); 
 
-        // Kiểm tra 1: Đã mua hàng chưa?
         boolean hasPurchased = orderRepository.hasUserPurchasedProduct(user.getId(), productId);
-        // Kiểm tra 2: Đã từng review món này chưa? (Tùy bạn, nếu cho phép review nhiều lần thì xóa dòng này)
         boolean hasReviewed = reviewRepository.existsByUserIdAndProductId(user.getId(), productId);
 
         return ResponseEntity.ok(hasPurchased && !hasReviewed);
     }
 
-    // 3. Đăng đánh giá mới
     @PostMapping
     public ResponseEntity<?> submitReview(@RequestBody Map<String, Object> payload) {
         User user = getCurrentUser();

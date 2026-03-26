@@ -14,7 +14,6 @@ public class UserService {
     @Autowired
     private UserRepository userRepository;
 
-    // Lấy thông tin profile
     public UserProfileDTO getProfile() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)
@@ -29,7 +28,6 @@ public class UserService {
         return dto;
     }
 
-    // Cập nhật profile 
     public UserProfileDTO updateProfile(UserProfileDTO request) {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         User user = userRepository.findByUsername(username)

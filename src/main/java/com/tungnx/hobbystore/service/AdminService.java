@@ -32,19 +32,15 @@ public class AdminService {
     @Autowired
     private CloudinaryService cloudinaryService;
 
-    // Lấy tất cả số liệu cho Dashboard
     public Map<String, Object> getDashboardStats(int year) {
         Map<String, Object> stats = new HashMap<>();
 
-        // Doanh thu theo tháng (Biểu đồ cột)
         List<MonthlyRevenue> revenueByMonth = orderRepository.getMonthlyRevenue(year);
         stats.put("revenueByMonth", revenueByMonth);
 
-        // Tỷ lệ trạng thái đơn hàng (Biểu đồ tròn)
         List<OrderStatusStat> orderStatusStats = orderRepository.getOrderStatusStats();
         stats.put("orderStatusStats", orderStatusStats);
 
-        // Các con số tổng quan (Cards)
         stats.put("totalUsers", userRepository.count());
         stats.put("totalProducts", productRepository.count());
         
