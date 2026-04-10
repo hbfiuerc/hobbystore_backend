@@ -121,6 +121,12 @@ public class ProductService {
             BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {
         
         Specification<Product> spec = Specification.where(ProductSpecification.hasKeyword(keyword))
+                .and((root, query, criteriaBuilder) -> 
+                    criteriaBuilder.or(
+                        criteriaBuilder.isNull(root.get("isDeleted")),
+                        criteriaBuilder.isFalse(root.get("isDeleted"))
+                    )
+                )
                 .and(ProductSpecification.hasPriceRange(minPrice, maxPrice))
                 .and(ProductSpecification.hasCategorySlug(categorySlug))
                 .and(ProductSpecification.hasSeriesSlug(seriesSlug))
@@ -134,6 +140,7 @@ public class ProductService {
 
     public Map<String, Object> getProductById(Long id, String langCode) {
         Product product = productRepository.findById(id)
+                .filter(p -> p.getIsDeleted() == null || !p.getIsDeleted())
                 .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại!"));
         
         

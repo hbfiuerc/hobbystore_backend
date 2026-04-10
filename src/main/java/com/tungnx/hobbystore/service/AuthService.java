@@ -104,6 +104,9 @@ public class AuthService {
 
         if (userOptional.isPresent()) {
             user = userOptional.get();
+            if (user.getEnabled() != null && !user.getEnabled()) {
+                throw new RuntimeException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Admin!");
+            }
         } else {
             user = new User();
             user.setEmail(email);
@@ -112,6 +115,7 @@ public class AuthService {
             user.setUsername(username);
             user.setFullName(name);
             user.setAvatarUrl(picture);
+            user.setEnabled(true);
             
             user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
 

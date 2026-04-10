@@ -36,12 +36,10 @@ public class OrderController {
         try {
             return ResponseEntity.ok(orderService.createOrder(request));
         } catch (RuntimeException e) {
-            // Trả về lỗi 400 nếu không đủ hàng
             return ResponseEntity.badRequest().body(e.getMessage());
         }
     }
 
-    // API Xem lịch sử đơn hàng: GET /api/orders/my-orders?page=0&size=5
     @GetMapping("/my-orders")
     public ResponseEntity<?> getMyOrders(
             @RequestParam(defaultValue = "0") int page,
@@ -50,13 +48,11 @@ public class OrderController {
         return ResponseEntity.ok(orderService.getMyOrders(PageRequest.of(page, size)));
     }
 
-    // API Xem chi tiết đơn hàng: GET /api/orders/{id}
     @GetMapping("/{id}")
     public ResponseEntity<?> getOrderDetail(@PathVariable Long id) {
         try {
             return ResponseEntity.ok(orderService.getOrderDetail(id));
         } catch (RuntimeException e) {
-            // Trả về lỗi 403 Forbidden nếu không có quyền
             if (e.getMessage().equals("Bạn không có quyền xem đơn hàng này!")) {
                 return ResponseEntity.status(403).body(e.getMessage());
             }
@@ -66,14 +62,11 @@ public class OrderController {
     @GetMapping("/{id}/export-invoice")
     public org.springframework.http.ResponseEntity<byte[]> exportInvoice(@PathVariable Long id) {
         try {
-            // 1. Tìm đơn hàng theo ID 
             Order order = orderRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
 
-            // 2. Sinh file PDF dạng byte
             byte[] pdfBytes = pdfExportService.generateOrderInvoicePdf(order);
 
-            // 3. Đóng gói vào HTTP Header để trình duyệt tự hiểu đây là file tải về
             org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
             headers.setContentType(org.springframework.http.MediaType.APPLICATION_PDF);
             headers.setContentDispositionFormData("attachment", "JP_Hobby_Invoice_" + id + ".pdf");

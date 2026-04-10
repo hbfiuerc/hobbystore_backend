@@ -3,7 +3,10 @@ package com.tungnx.hobbystore.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -47,25 +50,21 @@ public class AdminProductService {
 
         Product product;
         if (id != null) {
-            // SỬA SẢN PHẨM CŨ
             product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
             
             product.getTranslations().size(); 
             product.getTranslations().clear(); 
             
-            // Xóa mảng ảnh cũ 
             if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
                 product.getImages().size(); 
                 product.getImages().clear();
             }
         } else {
-            // THÊM SẢN PHẨM MỚI
             product = new Product();
             product.setTranslations(new ArrayList<>());
             product.setImages(new ArrayList<>());
         }
 
-        // Cập nhật thông tin 
         product.setSku(sku);
         product.setPriceJpy(priceJpy);
         product.setPriceVnd(priceVnd);
@@ -100,7 +99,6 @@ public class AdminProductService {
             product.setConditionRank(conditionRank); 
         }
 
-        // Thêm bản dịch
         ProductTranslation viTranslation = new ProductTranslation();
         viTranslation.setId(new ProductTranslationKey(product.getId(), "vi"));
         viTranslation.setProduct(product);
@@ -117,7 +115,6 @@ public class AdminProductService {
             product.getTranslations().add(jaTranslation);
         }
 
-        // Upload ảnh lên Cloudinary
         if (images != null && !images.isEmpty() && !images.get(0).isEmpty()) {
             for (int i = 0; i < images.size(); i++) {
                 MultipartFile file = images.get(i);
@@ -139,7 +136,48 @@ public class AdminProductService {
         return productRepository.save(product);
     }
 
+    @Transactional
     public void deleteProduct(Long id) {
-        productRepository.deleteById(id);
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
+        
+        product.setIsDeleted(true); 
+        productRepository.save(product);
     }
+
+    @Transactional
+    public void restoreProduct(Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm để khôi phục"));
+        
+        product.setIsDeleted(false); 
+        productRepository.save(product);
+    }
+    public List<Map<String, Object>> getAllProductsForAdmin(String langCode) {
+    List<Product> products = productRepository.findAll(); 
+    
+    return products.stream()
+            .map(p -> {
+                Map<String, Object> map = new HashMap<>();
+                map.put("id", p.getId());
+                map.put("sku", p.getSku());
+                map.put("name", p.getTranslations().get(0).getName()); 
+                map.put("price_vnd", p.getPriceVnd());
+                map.put("stock_quantity", p.getStockQuantity());
+                map.put("isDeleted", p.getIsDeleted() != null && p.getIsDeleted()); 
+                String thumbnail = null;
+                if (p.getImages() != null && !p.getImages().isEmpty()) {
+                    thumbnail = p.getImages().stream()
+                            .filter(img -> img.getIsThumbnail()) 
+                            .map(img -> img.getImageUrl())        
+                            .findFirst()                          
+                            .orElse(p.getImages().get(0).getImageUrl());
+                }
+
+                map.put("thumbnail", thumbnail); 
+
+                return map;
+            })
+            .collect(Collectors.toList());
+}
 }

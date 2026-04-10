@@ -8,6 +8,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,7 +28,6 @@ public class AdminUserController {
         return ResponseEntity.ok(users);
     }
 
-    // API Xóa người dùng 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
@@ -40,5 +40,22 @@ public class AdminUserController {
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Không thể xóa user này (Do dính khóa ngoại đơn hàng)");
         }
+    }
+
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
+    public ResponseEntity<?> toggleUserStatus(@PathVariable Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+        
+        if (user.getUsername().equals("admin")) {
+            return ResponseEntity.badRequest().body("Không thể khóa tài khoản Admin hệ thống!");
+        }
+
+        user.setEnabled(!user.getEnabled());
+        userRepository.save(user);
+        
+        String message = user.getEnabled() ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản";
+        return ResponseEntity.ok(message);
     }
 }

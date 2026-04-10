@@ -27,7 +27,6 @@ public class AdminManufacturerController {
     @Autowired
     private ProductRepository productRepository;    
 
-    // Lấy danh sách đã có 
     @GetMapping
     public ResponseEntity<?> getAllManufacturers() {
         return ResponseEntity.ok(manufacturerRepository.findAll());

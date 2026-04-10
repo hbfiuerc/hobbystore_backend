@@ -63,6 +63,9 @@ public class Product {
     // Số tiền cọc tối thiểu
     @Column(name = "deposit_amount")
     private BigDecimal depositAmount;
+    
+    @Column(name = "is_deleted", columnDefinition = "boolean default false")
+    private Boolean isDeleted = false;
 
     // 1-N 
     @OneToMany(mappedBy = "product", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)

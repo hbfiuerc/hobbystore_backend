@@ -42,6 +42,9 @@ public class User {
     @Column(name = "phone_number")
     private String phone_number;
 
+    @Column(name = "enabled", nullable = false)
+    private Boolean enabled = true;
+
     private String address;
 
     private String avatarUrl;

@@ -20,14 +20,12 @@ public class AddressService {
     @Autowired private AddressRepository addressRepository;
     @Autowired private UserRepository userRepository;
 
-    // Lấy User hiện tại (Helper)
     private User getCurrentUser() {
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    // 1. Lấy danh sách địa chỉ
     public List<AddressDTO> getMyAddresses() {
         User user = getCurrentUser();
         return addressRepository.findByUserId(user.getId()).stream()
@@ -35,7 +33,6 @@ public class AddressService {
                 .collect(Collectors.toList());
     }
 
-    // 2. Thêm địa chỉ mới
     @Transactional
     public AddressDTO addAddress(AddressDTO request) {
         User user = getCurrentUser();
@@ -64,19 +61,16 @@ public class AddressService {
         return convertToDTO(addressRepository.save(address));
     }
 
-    // 3. Sửa địa chỉ
     @Transactional
     public AddressDTO updateAddress(Long id, AddressDTO request) {
         User user = getCurrentUser();
         Address address = addressRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Address not found"));
 
-        // Không cho sửa địa chỉ của người khác
         if (!address.getUser().getId().equals(user.getId())) {
             throw new RuntimeException("Unauthorized access");
         }
 
-        // Logic đổi mặc định
         if (Boolean.TRUE.equals(request.getIsDefault()) && !address.getIsDefault()) {
             List<Address> allAddresses = addressRepository.findByUserId(user.getId());
             allAddresses.forEach(a -> {
@@ -90,7 +84,6 @@ public class AddressService {
         return convertToDTO(addressRepository.save(address));
     }
 
-    // 4. Xóa địa chỉ
     public void deleteAddress(Long id) {
         User user = getCurrentUser();
         Address address = addressRepository.findById(id)
@@ -102,7 +95,6 @@ public class AddressService {
         addressRepository.delete(address);
     }
 
-    // Helper functions
     private void mapDtoToEntity(AddressDTO dto, Address entity) {
         entity.setRecipientName(dto.getRecipientName());
         entity.setPhoneNumber(dto.getPhone());

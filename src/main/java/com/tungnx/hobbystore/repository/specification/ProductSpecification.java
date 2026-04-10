@@ -13,7 +13,6 @@ import jakarta.persistence.criteria.JoinType;
 
 public class ProductSpecification {
 
-    // 1. Lọc theo từ khóa 
     public static Specification<Product> hasKeyword(String keyword) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(keyword)) return null;
@@ -31,7 +30,6 @@ public class ProductSpecification {
         };
     }
 
-    // 2. Lọc theo khoảng giá
     public static Specification<Product> hasPriceRange(BigDecimal minPrice, BigDecimal maxPrice) {
         return (root, query, criteriaBuilder) -> {
             if (minPrice == null && maxPrice == null) return null;
@@ -46,7 +44,6 @@ public class ProductSpecification {
         };
     }
 
-    // 3. Lọc theo Danh mục 
     public static Specification<Product> hasCategorySlug(String categorySlug) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(categorySlug)) return null;
@@ -54,7 +51,6 @@ public class ProductSpecification {
         };
     }
 
-    // 4. Lọc theo Series 
     public static Specification<Product> hasSeriesSlug(String seriesSlug) {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(seriesSlug)) return null;
@@ -62,7 +58,6 @@ public class ProductSpecification {
         };
     }
 
-    // 5. Lọc theo Hãng sản xuất 
     public static Specification<Product> hasManufacturerId(Long manufacturerId) {
         return (root, query, criteriaBuilder) -> {
             if (manufacturerId == null) return null;

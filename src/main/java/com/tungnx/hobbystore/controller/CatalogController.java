@@ -26,7 +26,6 @@ public class CatalogController {
     @Autowired
     private SeriesRepository seriesRepository;
 
-    // API: GET /api/catalog/menu
     @GetMapping("/menu")
     public ResponseEntity<?> getMenuData() {
         Map<String, Object> menuData = new HashMap<>();

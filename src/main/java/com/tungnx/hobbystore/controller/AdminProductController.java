@@ -9,8 +9,10 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -26,7 +28,6 @@ public class AdminProductController {
     @Autowired 
     private AdminProductService adminProductService;
 
-    // @ModelAttribute để nhận cả text và file ảnh
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> createOrUpdateProduct(
@@ -62,5 +63,18 @@ public class AdminProductController {
     public ResponseEntity<?> deleteProduct(@PathVariable Long id) {
         adminProductService.deleteProduct(id);
         return ResponseEntity.ok("Đã xóa sản phẩm");
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
+    public ResponseEntity<?> restoreProduct(@PathVariable Long id) {
+        adminProductService.restoreProduct(id);
+        return ResponseEntity.ok("Đã khôi phục sản phẩm thành công!");
+    }
+
+    @GetMapping("/all")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
+    public ResponseEntity<?> getAllProducts(@RequestParam(defaultValue = "vi") String lang) {
+        return ResponseEntity.ok(adminProductService.getAllProductsForAdmin(lang));
     }
 }

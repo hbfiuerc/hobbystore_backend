@@ -15,7 +15,6 @@ public class OpenApiConfig {
 
     @Bean
     public OpenAPI customOpenAPI() {
-        // Cấu hình để Swagger biết API này dùng JWT Token
         final String securitySchemeName = "bearerAuth";
         
         return new OpenAPI()

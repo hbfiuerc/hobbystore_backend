@@ -18,7 +18,6 @@ public class ProductRequestDTO {
     private Long seriesId;
     private LocalDate releaseDate;
 
-    // Danh sách bản dịch 
     private List<TranslationRequest> translations;
     
     

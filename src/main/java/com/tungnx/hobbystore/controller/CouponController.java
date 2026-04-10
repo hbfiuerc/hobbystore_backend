@@ -42,7 +42,6 @@ public class CouponController {
 
         Coupon coupon = couponOpt.get();
 
-        // Kiểm tra Thời hạn
         LocalDateTime now = LocalDateTime.now();
         if (coupon.getStartDate() != null && now.isBefore(coupon.getStartDate())) {
             return ResponseEntity.badRequest().body("Mã giảm giá chưa đến thời gian sử dụng!");
@@ -51,17 +50,14 @@ public class CouponController {
             return ResponseEntity.badRequest().body("Mã giảm giá đã hết hạn!");
         }
 
-        // Kiểm tra Số lượng dùng
         if (coupon.getUsageLimit() != null && coupon.getUsedCount() >= coupon.getUsageLimit()) {
             return ResponseEntity.badRequest().body("Mã giảm giá đã hết lượt sử dụng!");
         }
 
-        // Kiểm tra Giá trị đơn hàng tối thiểu
         if (coupon.getMinOrderValue() != null && orderValue.compareTo(coupon.getMinOrderValue()) < 0) {
             return ResponseEntity.badRequest().body("Đơn hàng chưa đạt giá trị tối thiểu để dùng mã này!");
         }
 
-        // Tính toán số tiền được giảm
         BigDecimal discountAmount = BigDecimal.ZERO;
         if ("FIXED".equalsIgnoreCase(coupon.getDiscountType())) {
             discountAmount = coupon.getDiscountValue();
@@ -69,7 +65,6 @@ public class CouponController {
             discountAmount = orderValue.multiply(coupon.getDiscountValue()).divide(new BigDecimal("100"));
         }
 
-        // Không cho phép giảm quá tổng giá trị đơn hàng
         if (discountAmount.compareTo(orderValue) > 0) {
             discountAmount = orderValue;
         }

@@ -19,7 +19,6 @@ public class ProductController {
     @Autowired
     private ProductService productService;
 
-    // API: GET /api/products 
     @GetMapping
     public ResponseEntity<?> getProducts(
             @RequestParam(required = false) String keyword,
@@ -36,7 +35,6 @@ public class ProductController {
                 keyword, categorySlug, seriesSlug, manufacturerId, minPrice, maxPrice, page, size, lang));
     }
 
-    // API Lấy chi tiết: GET /api/products/{id}?lang=vi
     @GetMapping("/{id}")
     public ResponseEntity<?> getProductDetail(
             @PathVariable Long id, 

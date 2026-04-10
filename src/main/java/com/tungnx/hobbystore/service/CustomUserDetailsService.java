@@ -41,9 +41,13 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .collect(Collectors.toSet());
 
         return new org.springframework.security.core.userdetails.User(
-                user.getUsername(), 
-                user.getPassword(),
-                authorities
-        );
+            user.getUsername(), 
+            user.getPassword(),
+            user.getEnabled(),       
+            true,                   
+            true,                   
+            true,                  
+            authorities            
+    );
     }
 }

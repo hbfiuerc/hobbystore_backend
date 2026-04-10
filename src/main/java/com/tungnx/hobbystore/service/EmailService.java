@@ -18,22 +18,20 @@ public class EmailService {
     @Autowired
     private JavaMailSender mailSender;
 
-    // @Async: Chạy method ở một luồng riêng biệt.
-    // API đặt hàng sẽ không bị block bởi việc gửi mail.
     @Async
     public void sendOrderConfirmation(String toEmail, Order order) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             
-            helper.setFrom("noreply@shuminatsu.com"); // Đổi email gửi đi cho chuyên nghiệp
+            helper.setFrom("noreply@shuminatsu.com"); 
             helper.setTo(toEmail);
             helper.setSubject("Xác nhận đơn hàng / ご注文の確認 #" + order.getId() + " - SHUMINATSU");
 
-            // Format tiền tệ
+            
             java.text.DecimalFormat formatter = new java.text.DecimalFormat("###,###,### đ");
 
-            // Tạo nội dung HTML với CSS Inline (bắt buộc cho Email)
+            
             StringBuilder html = new StringBuilder();
             html.append("<!DOCTYPE html><html><head><style>")
                 .append("body { font-family: Arial, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px; color: #333; }")
@@ -55,13 +53,11 @@ public class EmailService {
 
             html.append("<div class='container'>");
             
-            // Header
             html.append("<div class='header'>")
                 .append("<h1>SHUMINATSU</h1>")
                 .append("<p>Mô Hình & Đồ Chơi Nhật Bản</p>")
                 .append("</div>");
 
-            // Lời chào & Thông tin đơn
             html.append("<div class='content'>")
                 .append("<h2 style='color:#d9232d; font-size:18px; text-align:center;'>CẢM ƠN BẠN ĐÃ ĐẶT HÀNG!</h2>")
                 .append("<p style='text-align:center; font-size:14px; color:#555;'>ご注文ありがとうございます</p>")
@@ -75,7 +71,6 @@ public class EmailService {
                 .append("<p><b>Giao đến:</b> ").append(order.getShippingAddress()).append("</p>")
                 .append("</div>");
 
-            // Bảng sản phẩm
             html.append("<table class='product-table'>")
                 .append("<tr><th>Sản phẩm</th><th style='text-align:center;'>SL</th><th style='text-align:right;'>Đơn giá</th><th style='text-align:right;'>Thành tiền</th></tr>");
 
@@ -92,7 +87,6 @@ public class EmailService {
             }
             html.append("</table>");
 
-            // Tổng kết Dòng tiền (Logic Pre-order)
             java.math.BigDecimal paid = order.getPaidAmount() != null ? order.getPaidAmount() : java.math.BigDecimal.ZERO;
             java.math.BigDecimal finalAmount = order.getFinalAmount() != null ? order.getFinalAmount() : java.math.BigDecimal.ZERO;
             java.math.BigDecimal remaining = order.getRemainingAmount() != null ? order.getRemainingAmount() : finalAmount.subtract(paid);
@@ -109,16 +103,15 @@ public class EmailService {
             } else {
                 html.append("<div class='total-row'>TỔNG CẦN THU (COD): ").append(formatter.format(finalAmount)).append("</div>");
             }
-            html.append("</div>"); // Đóng summary-box
+            html.append("</div>");
 
-            html.append("</div>"); // Đóng content
+            html.append("</div>");
 
-            // Footer
             html.append("<div class='footer'>")
                 .append("<p>Nếu có bất kỳ thắc mắc nào, vui lòng liên hệ Hotline: 0988.917.360 hoặc truy cập website shuminatsu.vn.</p>")
                 .append("<p><i>Lưu ý: Đối với hàng Pre-order, hệ thống sẽ tự động gửi email thông báo khi hàng về đến kho Việt Nam.</i></p>")
                 .append("</div>")
-                .append("</div>") // Đóng container
+                .append("</div>")
                 .append("</body></html>");
 
             helper.setText(html.toString(), true); 

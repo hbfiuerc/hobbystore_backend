@@ -22,7 +22,7 @@ public class JwtTokenProvider {
     @Value("${app.jwt-secret:DayLaMotChuoiBiMatRatDaiCanPhaiDuocMaHoaBase64DayLaMotChuoiBiMatRatDaiCanPhaiDuocMaHoaBase64}")
     private String jwtSecret;
 
-    @Value("${app.jwt-expiration-milliseconds:604800000}") // 7 ngày
+    @Value("${app.jwt-expiration-milliseconds:604800000}") 
     private long jwtExpirationDate;
 
     // Tạo Key từ chuỗi bí mật

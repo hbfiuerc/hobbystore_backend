@@ -32,13 +32,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
 
         try {
-            // 1. Lấy token
             String token = getTokenFromRequest(request);
-            System.out.println("DEBUG FILTER - Token: " + token); // <--- LOG 1
+            System.out.println("DEBUG FILTER - Token: " + token); 
 
-            // 2. Validate
             if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-                System.out.println("DEBUG FILTER - Token Hợp lệ!"); // <--- LOG 2
+                System.out.println("DEBUG FILTER - Token Hợp lệ!"); 
 
                 String username = jwtTokenProvider.getUsername(token);
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);

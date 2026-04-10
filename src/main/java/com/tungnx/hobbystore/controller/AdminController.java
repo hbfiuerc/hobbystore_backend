@@ -55,14 +55,12 @@ public class AdminController {
     @Autowired private SeriesRepository seriesRepository;
     @Autowired private CategoryRepository categoryRepository;
 
-    // API Upload ảnh: POST /api/admin/upload
     @PostMapping("/upload")
     public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file) {
         String imageUrl = cloudinaryService.uploadFile(file);
         return ResponseEntity.ok(imageUrl);
     }
 
-    // API Thống kê: GET /api/admin/dashboard?year=2026
     @GetMapping("/dashboard")
     public ResponseEntity<?> getDashboardStats(@RequestParam(defaultValue = "2026") int year) {
         if (year == 0) {
@@ -76,19 +74,16 @@ public class AdminController {
         return ResponseEntity.ok(orderService.updateOrderStatus(id, request.getStatus()));
     }
 
-    // API Thống kê tổng quan: GET /api/admin/stats
     @GetMapping("/stats")
     public ResponseEntity<?> getDashboardStatsOverview() {
         Map<String, Object> response = new HashMap<>();
 
-        // 1. Các con số tổng quan
         BigDecimal totalRevenue = orderRepository.sumTotalRevenue();
         response.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
         response.put("totalOrders", orderRepository.count());
         response.put("totalProducts", productRepository.count());
         response.put("totalUsers", userRepository.count());
 
-        // 2. Dữ liệu biểu đồ
         int currentYear = Year.now().getValue();
         List<MonthlyRevenue> revenueData = orderRepository.getMonthlyRevenue(currentYear);
         List<Map<String, Object>> chartData = new java.util.ArrayList<>();

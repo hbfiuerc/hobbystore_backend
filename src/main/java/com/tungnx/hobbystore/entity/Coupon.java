@@ -22,15 +22,12 @@ public class Coupon {
     @Column(unique = true, nullable = false)
     private String code;
 
-    // Loại giảm giá: "FIXED" (Giảm tiền mặt) hoặc "PERCENTAGE" (Giảm theo %)
     @Column(name = "discount_type", nullable = false)
     private String discountType;
 
-    // Giá trị giảm
     @Column(name = "discount_value", nullable = false)
     private BigDecimal discountValue;
 
-    // Đơn hàng tối thiểu để được áp dụng
     @Column(name = "min_order_value")
     private BigDecimal minOrderValue;
 
@@ -41,11 +38,9 @@ public class Coupon {
     @Column(name = "end_date")
     private LocalDateTime endDate;
 
-    // Giới hạn 
     @Column(name = "usage_limit")
     private Integer usageLimit;
 
-    // Số lượt đã sử dụng
     @Column(name = "used_count")
     private Integer usedCount = 0;
 }

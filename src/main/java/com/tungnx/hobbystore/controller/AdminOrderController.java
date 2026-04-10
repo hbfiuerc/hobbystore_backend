@@ -25,15 +25,12 @@ public class AdminOrderController {
     @Autowired
     private OrderRepository orderRepository;
 
-    // 1. Lấy tất cả đơn hàng
     @GetMapping
     public ResponseEntity<?> getAllOrders() {
-        // Lấy list giảm dần theo ID để đơn mới nhất hiện lên đầu
         List<Order> orders = orderRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         return ResponseEntity.ok(orders);
     }
 
-    // 2. Cập nhật trạng thái
     @PutMapping("/{id}/status")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestBody Map<String, String> body) {
@@ -48,7 +45,6 @@ public class AdminOrderController {
         return ResponseEntity.ok("Cập nhật trạng thái thành công!");
     }
 
-    // 3. Xem chi tiết đơn hàng (GET /api/admin/orders/{id})
     @GetMapping("/{id}")
     public ResponseEntity<?> getOrderDetail(@PathVariable Long id) {
         Order order = orderRepository.findById(id)
