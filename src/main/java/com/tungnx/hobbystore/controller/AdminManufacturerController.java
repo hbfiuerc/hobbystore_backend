@@ -48,14 +48,30 @@ public class AdminManufacturerController {
         return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
     }
 
+    // @DeleteMapping("/{id}")
+    // @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
+    // public ResponseEntity<?> deleteManufacturer(@PathVariable Long id) {
+    //     if(productRepository.existsByManufacturerId(id)) {
+    //         return ResponseEntity.badRequest().body("Không thể xóa nhà sản xuất vì vẫn còn sản phẩm thuộc nhà sản xuất này");
+    //     }
+    //     manufacturerRepository.deleteById(id);
+    //     return ResponseEntity.ok("Đã xóa nhà sản xuất");
+    // }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
-    public ResponseEntity<?> deleteManufacturer(@PathVariable Long id) {
-        if(productRepository.existsByManufacturerId(id)) {
-            return ResponseEntity.badRequest().body("Không thể xóa nhà sản xuất vì vẫn còn sản phẩm thuộc nhà sản xuất này");
-        }
-        manufacturerRepository.deleteById(id);
-        return ResponseEntity.ok("Đã xóa nhà sản xuất");
+    public ResponseEntity<?> hideManufacturer(@PathVariable Long id) {
+        Manufacturer m = manufacturerRepository.findById(id).orElseThrow();
+        m.setEnabled(false); // Ẩn đi
+        manufacturerRepository.save(m);
+        return ResponseEntity.ok("Đã ẩn hãng sản xuất");
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<?> restoreManufacturer(@PathVariable Long id) {
+        Manufacturer m = manufacturerRepository.findById(id).orElseThrow();
+        m.setEnabled(true); // Hiện lại
+        manufacturerRepository.save(m);
+        return ResponseEntity.ok("Đã khôi phục hãng sản xuất");
     }
     
 

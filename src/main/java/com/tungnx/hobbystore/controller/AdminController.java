@@ -1,10 +1,6 @@
 package com.tungnx.hobbystore.controller;
 
-import java.math.BigDecimal;
 import java.time.Year;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -19,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.tungnx.hobbystore.dto.OrderStatusUpdateDTO;
-import com.tungnx.hobbystore.dto.stats.MonthlyRevenue;
 import com.tungnx.hobbystore.repository.CategoryRepository;
 import com.tungnx.hobbystore.repository.ManufacturerRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
@@ -74,38 +69,38 @@ public class AdminController {
         return ResponseEntity.ok(orderService.updateOrderStatus(id, request.getStatus()));
     }
 
-    @GetMapping("/stats")
-    public ResponseEntity<?> getDashboardStatsOverview() {
-        Map<String, Object> response = new HashMap<>();
+    // @GetMapping("/stats")
+    // public ResponseEntity<?> getDashboardStatsOverview() {
+    //     Map<String, Object> response = new HashMap<>();
 
-        BigDecimal totalRevenue = orderRepository.sumTotalRevenue();
-        response.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
-        response.put("totalOrders", orderRepository.count());
-        response.put("totalProducts", productRepository.count());
-        response.put("totalUsers", userRepository.count());
+    //     BigDecimal totalRevenue = orderRepository.sumTotalRevenue();
+    //     response.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
+    //     response.put("totalOrders", orderRepository.count());
+    //     response.put("totalProducts", productRepository.count());
+    //     response.put("totalUsers", userRepository.count());
 
-        int currentYear = Year.now().getValue();
-        List<MonthlyRevenue> revenueData = orderRepository.getMonthlyRevenue(currentYear);
-        List<Map<String, Object>> chartData = new java.util.ArrayList<>();
+    //     int currentYear = Year.now().getValue();
+    //     List<MonthlyRevenue> revenueData = orderRepository.getMonthlyRevenue(currentYear);
+    //     List<Map<String, Object>> chartData = new java.util.ArrayList<>();
         
-        for (int i = 1; i <= 12; i++) {
-            Map<String, Object> monthData = new HashMap<>();
-            monthData.put("month", "T" + String.format("%02d", i));
-            monthData.put("revenue", 0);
-            chartData.add(monthData);
-        }
+    //     for (int i = 1; i <= 12; i++) {
+    //         Map<String, Object> monthData = new HashMap<>();
+    //         monthData.put("month", "T" + String.format("%02d", i));
+    //         monthData.put("revenue", 0);
+    //         chartData.add(monthData);
+    //     }
 
-        if (revenueData != null) {
-            for (MonthlyRevenue data : revenueData) {
-                int monthIndex = data.getMonth() - 1; 
-                if (monthIndex >= 0 && monthIndex < 12) {
-                    chartData.get(monthIndex).put("revenue", data.getTotalAmount());
-                }
-            }
-        }
+    //     if (revenueData != null) {
+    //         for (MonthlyRevenue data : revenueData) {
+    //             int monthIndex = data.getMonth() - 1; 
+    //             if (monthIndex >= 0 && monthIndex < 12) {
+    //                 chartData.get(monthIndex).put("revenue", data.getTotalAmount());
+    //             }
+    //         }
+    //     }
 
-        response.put("chartData", chartData);
-        return ResponseEntity.ok(response);
-    }
+    //     response.put("chartData", chartData);
+    //     return ResponseEntity.ok(response);
+    // }
 
 }

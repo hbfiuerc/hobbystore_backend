@@ -51,14 +51,29 @@ public class AdminCategoryController {
         return ResponseEntity.ok(categoryRepository.save(category));
     }
 
-    // XÓA 
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
-        if(productRepository.existsByCategoryId(id)) {
-            return ResponseEntity.badRequest().body("Không thể xóa danh mục vì vẫn còn sản phẩm thuộc danh mục này");
-        }
-        categoryRepository.deleteById(id);
-        return ResponseEntity.ok("Đã xóa danh mục");
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+        
+        
+        category.setEnabled(false);
+        categoryRepository.save(category);
+        
+        return ResponseEntity.ok("Đã ẩn danh mục thành công");
+    }
+
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
+    public ResponseEntity<?> restoreCategory(@PathVariable Long id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+        
+        category.setEnabled(true);
+        categoryRepository.save(category);
+        
+        return ResponseEntity.ok("Đã hiển thị lại danh mục");
     }
 }

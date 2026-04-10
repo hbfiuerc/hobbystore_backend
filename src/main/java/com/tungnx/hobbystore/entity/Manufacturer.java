@@ -24,5 +24,8 @@ public class Manufacturer {
     @Column(name = "logo_url")
     private String logoUrl;
 
+    @Column(name = "enabled")
+    private Boolean enabled = true;
+
     private String website;
 }

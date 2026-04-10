@@ -24,4 +24,7 @@ public class Category {
 
     @Column(unique = true)
     private String slug;
+
+    @Column(name = "enabled")
+    private Boolean enabled = true;
 }

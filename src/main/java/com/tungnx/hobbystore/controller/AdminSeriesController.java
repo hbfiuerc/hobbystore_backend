@@ -48,13 +48,29 @@ public class AdminSeriesController {
         return ResponseEntity.ok(seriesRepository.save(series));
     }
 
+    // @DeleteMapping("/{id}")
+    // @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
+    // public ResponseEntity<?> deleteSeries(@PathVariable Long id) {
+    //     if(productRepository.existsBySeriesId(id)) {
+    //         return ResponseEntity.badRequest().body("Không thể xóa Series vì vẫn còn sản phẩm thuộc Series này");
+    //     }
+    //     seriesRepository.deleteById(id);
+    //     return ResponseEntity.ok("Đã xóa Series");
+    // }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
-    public ResponseEntity<?> deleteSeries(@PathVariable Long id) {
-        if(productRepository.existsBySeriesId(id)) {
-            return ResponseEntity.badRequest().body("Không thể xóa Series vì vẫn còn sản phẩm thuộc Series này");
-        }
-        seriesRepository.deleteById(id);
-        return ResponseEntity.ok("Đã xóa Series");
+    public ResponseEntity<?> hideSeries(@PathVariable Long id) {
+        Series s = seriesRepository.findById(id).orElseThrow();
+        s.setEnabled(false); // Ẩn đi
+        seriesRepository.save(s);
+        return ResponseEntity.ok("Đã ẩn series");
+    }
+
+    @PutMapping("/{id}/restore")
+    public ResponseEntity<?> restoreSeries(@PathVariable Long id) {
+        Series s = seriesRepository.findById(id).orElseThrow();
+        s.setEnabled(true); // Hiện lại
+        seriesRepository.save(s);
+        return ResponseEntity.ok("Đã khôi phục series");
     }
 }

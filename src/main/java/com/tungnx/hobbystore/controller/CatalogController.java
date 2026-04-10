@@ -30,9 +30,14 @@ public class CatalogController {
     public ResponseEntity<?> getMenuData() {
         Map<String, Object> menuData = new HashMap<>();
         
-        menuData.put("categories", categoryRepository.findAll());
-        menuData.put("manufacturers", manufacturerRepository.findAll());
-        menuData.put("series", seriesRepository.findAll());
+        menuData.put("categories", categoryRepository.findAll().stream()
+        .filter(c -> c.getEnabled() == null || c.getEnabled()).toList());
+
+        menuData.put("manufacturers", manufacturerRepository.findAll().stream()
+        .filter(m -> m.getEnabled() == null || m.getEnabled()).toList());
+
+        menuData.put("series", seriesRepository.findAll().stream()
+        .filter(s -> s.getEnabled() == null || s.getEnabled()).toList());
         
         return ResponseEntity.ok(menuData);
     }
