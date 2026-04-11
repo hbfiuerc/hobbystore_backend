@@ -140,4 +140,57 @@ public class EmailService {
         
         mailSender.send(message);
     }
+
+    @Async
+    public void sendCartReminder(String toEmail, String fullName) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setFrom("noreply@shuminatsu.com");
+            helper.setTo(toEmail);
+            helper.setSubject("Bạn quên gì đó trong giỏ hàng kìa! 🛒 - SHUMINATSU");
+
+            StringBuilder html = new StringBuilder();
+            html.append("<!DOCTYPE html><html><head><style>")
+                .append("body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f4; margin: 0; padding: 20px; color: #333; }")
+                .append(".container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border-top: 6px solid #d9232d; }")
+                .append(".header { background-color: #ffffff; text-align: center; padding: 25px; border-bottom: 1px solid #eee; }")
+                .append(".header h1 { color: #d9232d; margin: 0; font-size: 28px; letter-spacing: 2px; }")
+                .append(".content { padding: 40px 30px; text-align: center; }")
+                .append(".content h2 { color: #222; margin-bottom: 20px; font-size: 22px; }")
+                .append(".content p { line-height: 1.6; color: #555; font-size: 15px; margin-bottom: 30px; }")
+                .append(".btn { background-color: #d9232d; color: #ffffff !important; padding: 15px 35px; text-decoration: none; border-radius: 30px; font-weight: bold; display: inline-block; transition: background 0.3s; box-shadow: 0 4px 10px rgba(217, 35, 45, 0.3); }")
+                .append(".footer { background-color: #f9f9f9; text-align: center; padding: 25px; font-size: 12px; color: #888; border-top: 1px solid #eee; }")
+                .append(".footer p { margin: 5px 0; }")
+                .append("</style></head><body>");
+
+            html.append("<div class='container'>")
+                .append("<div class='header'>")
+                .append("<h1>SHUMINATSU</h1>")
+                .append("<p style='margin:5px 0 0 0; color:#888; font-size:12px; text-transform:uppercase;'>Hobby & Figures Store</p>")
+                .append("</div>")
+                .append("<div class='content'>")
+                .append("<h2>Đừng để các mô hình chờ đợi bạn lâu quá! 🧸</h2>")
+                .append("<p>Chào <b>").append(fullName).append("</b>,</p>")
+                .append("<p>Shuminatsu nhận thấy bạn đã thêm một số sản phẩm tuyệt vời vào giỏ hàng nhưng chưa hoàn tất thanh toán.<br>")
+                .append("Các sản phẩm mô hình thường hết hàng rất nhanh, hãy quay lại kiểm tra ngay để không bỏ lỡ nhé!</p>")
+                .append("<a href='http://localhost:5173/cart' class='btn'>QUAY LẠI GIỎ HÀNG NGAY</a>") 
+                .append("</div>")
+                .append("<div class='footer'>")
+                .append("<p><b>SHUMINATSU - Mô Hình & Đồ Chơi Nhật Bản</b></p>")
+                .append("<p>Hotline: 0988.917.360 | Website: shuminatsu.vn</p>")
+                .append("<p>© 2026 Shuminatsu. All rights reserved.</p>")
+                .append("</div>")
+                .append("</div>")
+                .append("</body></html>");
+
+            helper.setText(html.toString(), true);
+            mailSender.send(message);
+            System.out.println("Email nhắc nhở giỏ hàng đã gửi tới: " + toEmail);
+
+        } catch (MessagingException e) {
+            System.err.println("Lỗi khi tạo Email nhắc nhở: " + e.getMessage());
+        }
+    }
 }

@@ -19,21 +19,27 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Entity
 @Table(name = "orders")
+@NoArgsConstructor
+@AllArgsConstructor
 public class Order {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id; 
 
-    @Column(name = "total_amount")
+    @Column(name = "total_amount", precision = 38, scale = 2)
     private BigDecimal totalAmount;
 
-    @Column(name = "final_amount")
+    @Column(name = "final_amount", precision = 38, scale = 2)
     private BigDecimal finalAmount;
 
     @Column(name = "shipping_address")
@@ -58,22 +64,36 @@ public class Order {
     @Column(name = "discount_amount")
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
-    // Tổng tiền khách ĐÃ thanh toán (Tiền cọc)
     @Column(name = "paid_amount")
     private BigDecimal paidAmount = BigDecimal.ZERO;
 
-    // Tổng tiền khách CÒN NỢ (Tổng đơn - Tiền cọc)
     @Column(name = "remaining_amount")
     private BigDecimal remainingAmount;
 
-    @Column(name = "created_at")
-    private LocalDateTime createdAt = LocalDateTime.now();
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
 
-    @ManyToOne
+    @Column(name = "exchange_rate_at_purchase", precision = 10, scale = 4)
+    private BigDecimal exchangeRate;
+
+    @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn(name = "user_id") 
     private User user;
 
-    // 1-N
-    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coupon_id") 
+    private Coupon coupon;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cart_id")
+    private Cart cart;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+        if (this.status == null) this.status = OrderStatus.PENDING;
+    }
 }
