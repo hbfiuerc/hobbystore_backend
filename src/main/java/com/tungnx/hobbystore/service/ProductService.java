@@ -117,7 +117,7 @@ public class ProductService {
     }
 
     public Page<Map<String, Object>> searchProducts(
-            String keyword, String categorySlug, String seriesSlug, Long manufacturerId, 
+            String keyword, List<String> categorySlugs, List<String> seriesSlugs, List<Long> manufacturerIds, 
             BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {
         
         Specification<Product> spec = Specification.where(ProductSpecification.hasKeyword(keyword))
@@ -128,9 +128,9 @@ public class ProductService {
                     )
                 )
                 .and(ProductSpecification.hasPriceRange(minPrice, maxPrice))
-                .and(ProductSpecification.hasCategorySlug(categorySlug))
-                .and(ProductSpecification.hasSeriesSlug(seriesSlug))
-                .and(ProductSpecification.hasManufacturerId(manufacturerId));
+                .and(ProductSpecification.hasCategorySlugs(categorySlugs)) 
+                .and(ProductSpecification.hasSeriesSlugs(seriesSlugs))     
+                .and(ProductSpecification.hasManufacturerIds(manufacturerIds));
 
         Pageable pageable = PageRequest.of(page, size);
         Page<Product> productPage = productRepository.findAll(spec, pageable);

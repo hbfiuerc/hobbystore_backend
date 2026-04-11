@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.controller;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -22,9 +23,9 @@ public class ProductController {
     @GetMapping
     public ResponseEntity<?> getProducts(
             @RequestParam(required = false) String keyword,
-            @RequestParam(required = false) String categorySlug,
-            @RequestParam(required = false) String seriesSlug,
-            @RequestParam(required = false) Long manufacturerId,
+            @RequestParam(required = false) List<String> categorySlug, 
+            @RequestParam(required = false) List<String> seriesSlug,   
+            @RequestParam(required = false) List<Long> manufacturerId, 
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
             @RequestParam(defaultValue = "0") int page,

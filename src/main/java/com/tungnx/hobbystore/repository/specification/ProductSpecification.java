@@ -1,8 +1,10 @@
 package com.tungnx.hobbystore.repository.specification;
 
 import java.math.BigDecimal;
+import java.util.List; // Import thêm cái này
 
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.util.CollectionUtils; // Dùng để check List rỗng
 import org.springframework.util.StringUtils;
 
 import com.tungnx.hobbystore.entity.Product;
@@ -17,12 +19,12 @@ public class ProductSpecification {
         return (root, query, criteriaBuilder) -> {
             if (!StringUtils.hasText(keyword)) return null;
 
-            
             Join<Product, ProductTranslation> translations = root.join("translations", JoinType.LEFT);
-            
             String searchKeyword = "%" + keyword.toLowerCase() + "%";
             
-            
+            // Giúp không bị lặp sản phẩm khi join nhiều bản dịch
+            query.distinct(true); 
+
             return criteriaBuilder.or(
                     criteriaBuilder.like(criteriaBuilder.lower(translations.get("name")), searchKeyword),
                     criteriaBuilder.like(criteriaBuilder.lower(root.get("sku")), searchKeyword)
@@ -44,24 +46,24 @@ public class ProductSpecification {
         };
     }
 
-    public static Specification<Product> hasCategorySlug(String categorySlug) {
+    public static Specification<Product> hasCategorySlugs(List<String> categorySlugs) {
         return (root, query, criteriaBuilder) -> {
-            if (!StringUtils.hasText(categorySlug)) return null;
-            return criteriaBuilder.equal(root.get("category").get("slug"), categorySlug);
+            if (CollectionUtils.isEmpty(categorySlugs)) return null;
+            return root.get("category").get("slug").in(categorySlugs);
         };
     }
 
-    public static Specification<Product> hasSeriesSlug(String seriesSlug) {
+    public static Specification<Product> hasSeriesSlugs(List<String> seriesSlugs) {
         return (root, query, criteriaBuilder) -> {
-            if (!StringUtils.hasText(seriesSlug)) return null;
-            return criteriaBuilder.equal(root.get("series").get("slug"), seriesSlug);
+            if (CollectionUtils.isEmpty(seriesSlugs)) return null;
+            return root.get("series").get("slug").in(seriesSlugs);
         };
     }
 
-    public static Specification<Product> hasManufacturerId(Long manufacturerId) {
+    public static Specification<Product> hasManufacturerIds(List<Long> manufacturerIds) {
         return (root, query, criteriaBuilder) -> {
-            if (manufacturerId == null) return null;
-            return criteriaBuilder.equal(root.get("manufacturer").get("id"), manufacturerId);
+            if (CollectionUtils.isEmpty(manufacturerIds)) return null;
+            return root.get("manufacturer").get("id").in(manufacturerIds);
         };
     }
 }
