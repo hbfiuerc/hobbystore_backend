@@ -35,7 +35,11 @@ public class ChatbotService {
             for (Product p : products) {
                 String productName = "Sản phẩm chưa có tên";
                 if (p.getTranslations() != null && !p.getTranslations().isEmpty()) {
-                    productName = p.getTranslations().get(0).getName(); 
+                    productName = p.getTranslations().stream()
+                            .filter(t -> "vi".equalsIgnoreCase(t.getId().getLanguageCode())) 
+                            .map(t -> t.getName())
+                            .findFirst()
+                            .orElse(p.getTranslations().get(0).getName());
                 }
                 
                 String statusText = (p.getStatus() != null) ? p.getStatus().name() : "CHƯA_CẬP_NHẬT";

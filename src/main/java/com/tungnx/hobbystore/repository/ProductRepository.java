@@ -2,6 +2,8 @@ package com.tungnx.hobbystore.repository;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -21,4 +23,14 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
 
     @Query("SELECT p FROM Product p WHERE p.id IN (SELECT w.productId FROM Wishlist w WHERE w.userId = :userId)")
     List<Product> findProductsInWishlist(@Param("userId") Long userId);
+
+    @Query("SELECT p FROM Product p WHERE " +
+           "(:search IS NULL OR :search = '' OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
+           "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
+           "(:manufacturerId IS NULL OR p.manufacturer.id = :manufacturerId)")
+    Page<Product> searchAndFilterProducts(
+            @Param("search") String search,
+            @Param("categoryId") Long categoryId,
+            @Param("manufacturerId") Long manufacturerId,
+            Pageable pageable);
 }

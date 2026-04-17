@@ -154,30 +154,70 @@ public class AdminProductService {
         productRepository.save(product);
     }
     public List<Map<String, Object>> getAllProductsForAdmin(String langCode) {
-    List<Product> products = productRepository.findAll(); 
-    
-    return products.stream()
-            .map(p -> {
-                Map<String, Object> map = new HashMap<>();
-                map.put("id", p.getId());
-                map.put("sku", p.getSku());
-                map.put("name", p.getTranslations().get(0).getName()); 
-                map.put("price_vnd", p.getPriceVnd());
-                map.put("stock_quantity", p.getStockQuantity());
-                map.put("isDeleted", p.getIsDeleted() != null && p.getIsDeleted()); 
-                String thumbnail = null;
-                if (p.getImages() != null && !p.getImages().isEmpty()) {
-                    thumbnail = p.getImages().stream()
-                            .filter(img -> img.getIsThumbnail()) 
-                            .map(img -> img.getImageUrl())        
-                            .findFirst()                          
-                            .orElse(p.getImages().get(0).getImageUrl());
-                }
+        List<Product> products = productRepository.findAll(); 
+        
+        return products.stream()
+                .map(p -> {
+                    Map<String, Object> map = new HashMap<>();
+                    
+                    map.put("id", p.getId());
+                    map.put("sku", p.getSku());
+                    map.put("price_jpy", p.getPriceJpy());
+                    map.put("price_vnd", p.getPriceVnd());
+                    map.put("stock_quantity", p.getStockQuantity());
+                    map.put("isDeleted", p.getIsDeleted() != null && p.getIsDeleted());
+                    map.put("status", p.getStatus() != null ? p.getStatus().name() : "IN_STOCK");
+                    map.put("condition_rank", p.getConditionRank());
+                    map.put("release_date", p.getReleaseDate());
 
-                map.put("thumbnail", thumbnail); 
+                    if (p.getCategory() != null) {
+                        Map<String, Object> catMap = new HashMap<>();
+                        catMap.put("id", p.getCategory().getId());
+                        map.put("category", catMap);
+                    }
+                    if (p.getManufacturer() != null) {
+                        Map<String, Object> mfgMap = new HashMap<>();
+                        mfgMap.put("id", p.getManufacturer().getId());
+                        map.put("manufacturer", mfgMap);
+                    }
+                    if (p.getSeries() != null) {
+                        Map<String, Object> seriesMap = new HashMap<>();
+                        seriesMap.put("id", p.getSeries().getId());
+                        map.put("series", seriesMap);
+                    }
 
-                return map;
-            })
-            .collect(Collectors.toList());
-}
+                    Map<String, Object> transMap = new HashMap<>();
+                    String defaultName = "[Chưa có tên]"; 
+                    
+                    if (p.getTranslations() != null && !p.getTranslations().isEmpty()) {
+                        for (ProductTranslation pt : p.getTranslations()) {
+                            Map<String, String> langData = new HashMap<>();
+                            langData.put("name", pt.getName());
+                            langData.put("description", pt.getDescription());
+                            transMap.put(pt.getId().getLanguageCode(), langData); 
+                            
+                            if ("vi".equals(pt.getId().getLanguageCode())) {
+                                defaultName = pt.getName();
+                            }
+                        }
+                        if (defaultName.equals("[Chưa có tên]")) {
+                            defaultName = p.getTranslations().get(0).getName();
+                        }
+                    }
+                    map.put("translations", transMap);
+                    map.put("name", defaultName); 
+                    String thumbnail = null;
+                    if (p.getImages() != null && !p.getImages().isEmpty()) {
+                        thumbnail = p.getImages().stream()
+                                .filter(img -> img.getIsThumbnail()) 
+                                .map(img -> img.getImageUrl())        
+                                .findFirst()                          
+                                .orElse(p.getImages().get(0).getImageUrl());
+                    }
+                    map.put("thumbnail", thumbnail); 
+
+                    return map;
+                })
+                .collect(Collectors.toList());
+    }
 }

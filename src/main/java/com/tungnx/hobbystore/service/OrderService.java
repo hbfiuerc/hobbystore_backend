@@ -116,8 +116,15 @@ public class OrderService {
             orderItem.setProduct(product);
             orderItem.setQuantity(quantity);
             orderItem.setPriceAtPurchase(product.getPriceVnd());
-            orderItem.setProductNameSnapshot(product.getTranslations().isEmpty() 
-                ? "Mô hình Hobby" : product.getTranslations().get(0).getName());
+            String snapshotName = "Mô hình Hobby";
+            if (product.getTranslations() != null && !product.getTranslations().isEmpty()) {
+                snapshotName = product.getTranslations().stream()
+                        .filter(t -> "vi".equalsIgnoreCase(t.getId().getLanguageCode()))
+                        .map(t -> t.getName())
+                        .findFirst()
+                        .orElse(product.getTranslations().get(0).getName()); 
+            }
+            orderItem.setProductNameSnapshot(snapshotName);
 
             order.getItems().add(orderItem);
 
