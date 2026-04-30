@@ -24,6 +24,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("SELECT p FROM Product p WHERE p.id IN (SELECT w.productId FROM Wishlist w WHERE w.userId = :userId)")
     List<Product> findProductsInWishlist(@Param("userId") Long userId);
 
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.translations")
+    List<Product> findAllWithTranslations();
+
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.translations LEFT JOIN FETCH p.category")
+    List<Product> findAllForAI();
+
     @Query("SELECT p FROM Product p WHERE " +
            "(:search IS NULL OR :search = '' OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
            "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
@@ -33,4 +39,5 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
             @Param("categoryId") Long categoryId,
             @Param("manufacturerId") Long manufacturerId,
             Pageable pageable);
+
 }

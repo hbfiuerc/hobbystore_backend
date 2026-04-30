@@ -22,7 +22,8 @@ public class ChatbotController {
 
     @PostMapping
     public ResponseEntity<?> chatWithBot(@RequestBody ChatRequestDTO request) {
-        String botReply = chatbotService.getChatbotResponse(request.getMessage());
+        // Truyền thêm request.getHistory() vào hàm
+        String botReply = chatbotService.getChatbotResponse(request.getMessage(), request.getHistory());
         
         Map<String, String> response = new HashMap<>();
         response.put("reply", botReply);

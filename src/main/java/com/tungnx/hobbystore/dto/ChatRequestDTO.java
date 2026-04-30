@@ -1,13 +1,15 @@
 package com.tungnx.hobbystore.dto;
 
+import java.util.List;
+import java.util.Map;
+
+import lombok.Data;
+
+@Data
 public class ChatRequestDTO {
     private String message;
 
-    public String getMessage() {
-        return message;
-    }
+    private List<Map<String, String>> history;
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
+
 }
