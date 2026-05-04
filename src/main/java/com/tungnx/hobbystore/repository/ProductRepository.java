@@ -40,4 +40,14 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
             @Param("manufacturerId") Long manufacturerId,
             Pageable pageable);
 
+       @Query("SELECT DISTINCT p FROM Product p LEFT JOIN p.translations t WHERE " +
+              "(:keyword IS NULL OR :keyword = '' OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :keyword, '%')) OR LOWER(t.name) LIKE LOWER(CONCAT('%', :keyword, '%'))) AND " +
+              "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +
+              "(:manufacturerId IS NULL OR p.manufacturer.id = :manufacturerId)")
+       Page<Product> searchProductsAdmin(
+              @Param("keyword") String keyword, 
+              @Param("categoryId") Long categoryId, 
+              @Param("manufacturerId") Long manufacturerId, 
+              Pageable pageable);
+
 }

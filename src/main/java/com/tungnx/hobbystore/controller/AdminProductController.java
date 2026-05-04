@@ -74,7 +74,13 @@ public class AdminProductController {
 
     @GetMapping("/all")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
-    public ResponseEntity<?> getAllProducts(@RequestParam(defaultValue = "vi") String lang) {
-        return ResponseEntity.ok(adminProductService.getAllProductsForAdmin(lang));
+    public ResponseEntity<?> getAllProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false, defaultValue = "") String keyword,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long manufacturerId
+    ) {
+        return ResponseEntity.ok(adminProductService.getProductsForAdminWithPagination(page, size, keyword, categoryId, manufacturerId));
     }
 }

@@ -31,12 +31,18 @@ public class AdminOrderController {
 
     @GetMapping
     public ResponseEntity<?> getAllOrders(
+            @RequestParam(required = false, defaultValue = "") String keyword,
             @RequestParam(defaultValue = "0") int page, 
             @RequestParam(defaultValue = "10") int size 
     ) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        
-        Page<Order> orderPage = orderRepository.findAll(pageable);
+        Page<Order> orderPage;
+
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            orderPage = orderRepository.searchOrders(keyword.trim(), pageable);
+        } else {
+            orderPage = orderRepository.findAll(pageable);
+        }
         
         return ResponseEntity.ok(orderPage);
     }

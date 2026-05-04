@@ -85,6 +85,8 @@ public class OrderService {
         if (request.getCouponCode() != null && !request.getCouponCode().isEmpty()) {
             Coupon coupon = couponRepository.findByCode(request.getCouponCode())
                     .orElseThrow(() -> new RuntimeException("Mã giảm giá không tồn tại hoặc hết hạn"));
+                    coupon.setUsedCount(coupon.getUsedCount() + 1); 
+                    couponRepository.save(coupon);
             order.setCoupon(coupon); 
         }
 

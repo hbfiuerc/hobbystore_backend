@@ -1,19 +1,27 @@
 package com.tungnx.hobbystore.controller;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tungnx.hobbystore.entity.Role;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.repository.RoleRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
+
+import lombok.Data;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -22,10 +30,43 @@ public class AdminUserController {
     @Autowired
     private UserRepository userRepository;
 
+    @Autowired
+    private RoleRepository roleRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @GetMapping
     public ResponseEntity<?> getAllUsers() {
         List<User> users = userRepository.findAll();
         return ResponseEntity.ok(users);
+    }
+
+    @PostMapping
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
+    public ResponseEntity<?> createUser(@RequestBody UserCreateDTO request) {
+        if (userRepository.existsByUsername(request.getUsername())) {
+            return ResponseEntity.badRequest().body("Tên đăng nhập đã tồn tại!");
+        }
+        if (userRepository.existsByEmail(request.getEmail())) {
+            return ResponseEntity.badRequest().body("Email đã tồn tại!");
+        }
+
+        User user = new User();
+        user.setUsername(request.getUsername());
+        user.setFullName(request.getFullName());
+        user.setEmail(request.getEmail());
+        user.setPhone_number(request.getPhone_number());
+        user.setEnabled(true);
+        
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+
+        Role role = roleRepository.findByName(request.getRole())
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy Role: " + request.getRole()));
+        user.setRoles(Set.of(role));
+
+        userRepository.save(user);
+        return ResponseEntity.ok("Tạo người dùng thành công!");
     }
 
     @DeleteMapping("/{id}")
@@ -58,4 +99,14 @@ public class AdminUserController {
         String message = user.getEnabled() ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản";
         return ResponseEntity.ok(message);
     }
+}
+
+@Data
+class UserCreateDTO {
+    private String username;
+    private String password;
+    private String fullName;
+    private String email;
+    private String phone_number;
+    private String role; 
 }

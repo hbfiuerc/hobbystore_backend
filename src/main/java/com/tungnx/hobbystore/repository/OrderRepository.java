@@ -51,6 +51,11 @@ public interface OrderRepository extends JpaRepository<Order, Long>{
     @Query("SELECT COUNT(o) FROM Order o WHERE o.createdAt >= :startDate AND o.createdAt <= :endDate AND o.status = 'COMPLETED'")
     Long countOrdersInRange(@Param("startDate") java.time.LocalDateTime startDate, @Param("endDate") java.time.LocalDateTime endDate);
 
+    @Query("SELECT o FROM Order o WHERE " +
+       "CAST(o.id AS string) LIKE %:keyword% OR " +
+       "LOWER(o.recipientName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+       "o.recipientPhone LIKE %:keyword%")
+       Page<Order> searchOrders(@Param("keyword") String keyword, Pageable pageable);
 
     Page<Order> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 }

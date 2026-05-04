@@ -9,6 +9,10 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -220,4 +224,8 @@ public class AdminProductService {
                 })
                 .collect(Collectors.toList());
     }
+    public Page<Product> getProductsForAdminWithPagination(int page, int size, String keyword, Long categoryId, Long manufacturerId) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
+        return productRepository.searchProductsAdmin(keyword, categoryId, manufacturerId, pageable);
+}
 }
