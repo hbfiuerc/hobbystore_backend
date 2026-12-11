@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.User;
 import com.tungnx.hobbystore.entity.Wishlist;
+import com.tungnx.hobbystore.exception.UnauthorizedException;
 import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.repository.WishlistRepository;
 
@@ -33,7 +34,7 @@ public class WishlistController {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String username = authentication.getName();
         return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy User"));
+                .orElseThrow(() -> new UnauthorizedException("Tài khoản không còn tồn tại"));
     }
 
     @GetMapping("/check")
@@ -52,6 +53,9 @@ public class WishlistController {
             wishlistRepository.deleteByUserIdAndProductId(user.getId(), productId);
             return ResponseEntity.ok("Removed");
         } else {
+            if (!productRepository.existsById(productId)) {
+                return ResponseEntity.badRequest().body("Sản phẩm không tồn tại");
+            }
             Wishlist w = new Wishlist();
             w.setUserId(user.getId());
             w.setProductId(productId);

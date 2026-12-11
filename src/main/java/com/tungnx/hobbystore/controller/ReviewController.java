@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.Review;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.ReviewRepository;
@@ -80,12 +81,20 @@ public class ReviewController {
         Integer rating = Integer.valueOf(payload.get("rating").toString());
         String comment = payload.get("comment").toString();
 
+        if (rating < 1 || rating > 5) {
+            return ResponseEntity.badRequest().body("Số sao đánh giá phải từ 1 đến 5");
+        }
+
         if (!orderRepository.hasUserPurchasedProduct(user.getId(), productId)) {
             return ResponseEntity.status(403).body("Bạn chỉ có thể đánh giá sản phẩm đã mua!");
         }
 
+        if (reviewRepository.existsByUserIdAndProductId(user.getId(), productId)) {
+            return ResponseEntity.badRequest().body("Bạn đã đánh giá sản phẩm này");
+        }
+
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
 
         Review review = new Review();
         review.setUser(user);

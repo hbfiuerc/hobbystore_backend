@@ -1,13 +1,11 @@
 package com.tungnx.hobbystore.controller;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,112 +18,112 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Coupon;
+import com.tungnx.hobbystore.exception.BadRequestException;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.CouponRepository;
+import com.tungnx.hobbystore.service.CouponService;
+import com.tungnx.hobbystore.service.CouponService.CouponApplication;
 
 @RestController
 @RequestMapping("/api/coupons")
 public class CouponController {
 
-    @Autowired
-    private CouponRepository couponRepository;
+    private static final Set<String> SUPPORTED_TYPES =
+            Set.of("FIXED", "FIXED_AMOUNT", "PERCENTAGE", "PERCENT");
+
+    private final CouponRepository couponRepository;
+    private final CouponService couponService;
+
+    public CouponController(CouponRepository couponRepository, CouponService couponService) {
+        this.couponRepository = couponRepository;
+        this.couponService = couponService;
+    }
 
     @PostMapping("/validate")
-    public ResponseEntity<?> validateCoupon(@RequestBody Map<String, Object> payload) {
-        String code = payload.get("code").toString().trim().toUpperCase();
-        BigDecimal orderValue = new BigDecimal(payload.get("orderValue").toString());
-
-        Optional<Coupon> couponOpt = couponRepository.findByCode(code);
-
-        if (couponOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body("Mã giảm giá không tồn tại!");
+    public ResponseEntity<Map<String, Object>> validateCoupon(@RequestBody Map<String, Object> payload) {
+        Object rawCode = payload.get("code");
+        Object rawOrderValue = payload.get("orderValue");
+        if (rawCode == null || rawOrderValue == null) {
+            throw new BadRequestException("Thiếu mã giảm giá hoặc giá trị đơn hàng");
         }
-
-        Coupon coupon = couponOpt.get();
-
-        LocalDateTime now = LocalDateTime.now();
-        if (coupon.getStartDate() != null && now.isBefore(coupon.getStartDate())) {
-            return ResponseEntity.badRequest().body("Mã giảm giá chưa đến thời gian sử dụng!");
+        BigDecimal orderValue;
+        try {
+            orderValue = new BigDecimal(rawOrderValue.toString());
+        } catch (NumberFormatException ex) {
+            throw new BadRequestException("Giá trị đơn hàng không hợp lệ");
         }
-        if (coupon.getEndDate() != null && now.isAfter(coupon.getEndDate())) {
-            return ResponseEntity.badRequest().body("Mã giảm giá đã hết hạn!");
-        }
-
-        if (coupon.getUsageLimit() != null && coupon.getUsedCount() >= coupon.getUsageLimit()) {
-            return ResponseEntity.badRequest().body("Mã giảm giá đã hết lượt sử dụng!");
-        }
-
-        if (coupon.getMinOrderValue() != null && orderValue.compareTo(coupon.getMinOrderValue()) < 0) {
-            return ResponseEntity.badRequest().body("Đơn hàng chưa đạt giá trị tối thiểu để dùng mã này!");
-        }
-
-        BigDecimal discountAmount = BigDecimal.ZERO;
-        if ("FIXED".equalsIgnoreCase(coupon.getDiscountType())) {
-            discountAmount = coupon.getDiscountValue();
-        } else if ("PERCENTAGE".equalsIgnoreCase(coupon.getDiscountType())) {
-            discountAmount = orderValue.multiply(coupon.getDiscountValue()).divide(new BigDecimal("100"));
-        }
-
-        if (discountAmount.compareTo(orderValue) > 0) {
-            discountAmount = orderValue;
-        }
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("code", coupon.getCode());
-        response.put("discountAmount", discountAmount);
-        
-        return ResponseEntity.ok(response);
+        CouponApplication result = couponService.preview(rawCode.toString(), orderValue);
+        return ResponseEntity.ok(Map.of(
+                "code", result.coupon().getCode(),
+                "discountAmount", result.discountAmount()));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ResponseEntity<List<Coupon>> getAllCoupons() {
         return ResponseEntity.ok(couponRepository.findAll());
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
-    public ResponseEntity<?> createCoupon(@RequestBody Coupon coupon) {
-        
-        coupon.setCode(coupon.getCode().trim().toUpperCase());
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<Coupon> createCoupon(@RequestBody Coupon coupon) {
+        coupon.setCode(couponService.normalizeCode(coupon.getCode()));
+        validateDefinition(coupon);
         if (couponRepository.findByCode(coupon.getCode()).isPresent()) {
-            return ResponseEntity.badRequest().body("Mã giảm giá này đã tồn tại!");
+            throw new BadRequestException("Mã giảm giá đã tồn tại");
         }
-        
-        coupon.setUsedCount(0); 
-        Coupon savedCoupon = couponRepository.save(coupon);
-        return ResponseEntity.ok(savedCoupon);
+        coupon.setUsedCount(0);
+        return ResponseEntity.ok(couponRepository.save(coupon));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
-    public ResponseEntity<?> updateCoupon(@PathVariable Long id, @RequestBody Coupon couponDetails) {
-        Optional<Coupon> couponOpt = couponRepository.findById(id);
-        if (couponOpt.isEmpty()) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Coupon existingCoupon = couponOpt.get();
-        
-        existingCoupon.setDiscountType(couponDetails.getDiscountType());
-        existingCoupon.setDiscountValue(couponDetails.getDiscountValue());
-        existingCoupon.setMinOrderValue(couponDetails.getMinOrderValue());
-        existingCoupon.setStartDate(couponDetails.getStartDate());
-        existingCoupon.setEndDate(couponDetails.getEndDate());
-        existingCoupon.setUsageLimit(couponDetails.getUsageLimit());
-        
-        
-        
-        return ResponseEntity.ok(couponRepository.save(existingCoupon));
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<Coupon> updateCoupon(@PathVariable Long id, @RequestBody Coupon details) {
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy mã giảm giá"));
+        validateDefinition(details);
+        coupon.setDiscountType(details.getDiscountType().toUpperCase(Locale.ROOT));
+        coupon.setDiscountValue(details.getDiscountValue());
+        coupon.setMinOrderValue(details.getMinOrderValue());
+        coupon.setStartDate(details.getStartDate());
+        coupon.setEndDate(details.getEndDate());
+        coupon.setUsageLimit(details.getUsageLimit());
+        return ResponseEntity.ok(couponRepository.save(coupon));
     }
 
-    
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')") 
-    public ResponseEntity<?> deleteCoupon(@PathVariable Long id) {
-        if (!couponRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<String> deleteCoupon(@PathVariable Long id) {
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy mã giảm giá"));
+        couponRepository.delete(coupon);
+        return ResponseEntity.ok("Đã xóa mã giảm giá");
+    }
+
+    private void validateDefinition(Coupon coupon) {
+        String type = coupon.getDiscountType() == null
+                ? ""
+                : coupon.getDiscountType().trim().toUpperCase(Locale.ROOT);
+        if (!SUPPORTED_TYPES.contains(type)) {
+            throw new BadRequestException("Loại mã giảm giá không hợp lệ");
         }
-        couponRepository.deleteById(id);
-        return ResponseEntity.ok("Đã xóa mã giảm giá thành công!");
+        coupon.setDiscountType(type);
+        if (coupon.getDiscountValue() == null || coupon.getDiscountValue().signum() <= 0) {
+            throw new BadRequestException("Giá trị giảm phải lớn hơn 0");
+        }
+        if (("PERCENTAGE".equals(type) || "PERCENT".equals(type))
+                && coupon.getDiscountValue().compareTo(new BigDecimal("100")) > 0) {
+            throw new BadRequestException("Phần trăm giảm không được vượt quá 100");
+        }
+        if (coupon.getMinOrderValue() != null && coupon.getMinOrderValue().signum() < 0) {
+            throw new BadRequestException("Giá trị đơn tối thiểu không hợp lệ");
+        }
+        if (coupon.getUsageLimit() != null && coupon.getUsageLimit() <= 0) {
+            throw new BadRequestException("Giới hạn lượt dùng phải lớn hơn 0");
+        }
+        if (coupon.getStartDate() != null && coupon.getEndDate() != null
+                && !coupon.getEndDate().isAfter(coupon.getStartDate())) {
+            throw new BadRequestException("Thời gian kết thúc phải sau thời gian bắt đầu");
+        }
     }
 }

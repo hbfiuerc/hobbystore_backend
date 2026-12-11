@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Category;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.CategoryRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
 
@@ -44,7 +45,7 @@ public class AdminCategoryController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateCategory(@PathVariable Long id, @RequestBody Category categoryDetails) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         
         category.setSlug(categoryDetails.getSlug()); 
         
@@ -56,7 +57,7 @@ public class AdminCategoryController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         
         
         category.setEnabled(false);
@@ -69,7 +70,7 @@ public class AdminCategoryController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> restoreCategory(@PathVariable Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy danh mục"));
         
         category.setEnabled(true);
         categoryRepository.save(category);

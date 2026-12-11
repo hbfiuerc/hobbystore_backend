@@ -18,7 +18,8 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
     
     Optional<Cart> findByUserId(Long userId);
 
-    @Query("SELECT c FROM Cart c WHERE c.updatedAt < :emailThreshold AND c.emailSent = false")
+    @Query("SELECT DISTINCT c FROM Cart c JOIN c.cartItems ci " +
+           "WHERE c.updatedAt < :emailThreshold AND c.emailSent = false")
     List<Cart> findAbandonedCartsForEmail(@Param("emailThreshold") LocalDateTime emailThreshold);
 
     @Modifying

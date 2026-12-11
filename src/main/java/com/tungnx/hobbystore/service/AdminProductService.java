@@ -21,6 +21,7 @@ import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.ProductTranslationKey;
 import com.tungnx.hobbystore.enums.ProductStatus;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.CategoryRepository;
 import com.tungnx.hobbystore.repository.ManufacturerRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
@@ -50,11 +51,21 @@ public class AdminProductService {
     public Product saveProductWithImages(
             Long id, String sku, BigDecimal priceJpy, BigDecimal priceVnd, Integer stockQuantity,
             String nameVi, String descVi, String nameJa, String descJa, Long manufacturerId, 
-            Long seriesId, Long categoryId, String status, String conditionRank,LocalDate releaseDate,List<MultipartFile> images) {
+            Long seriesId, Long categoryId, String status, String conditionRank, LocalDate releaseDate,
+            Boolean isPreorder, BigDecimal depositAmount, LocalDate expectedReleaseDate,
+            List<MultipartFile> images) {
+
+        if (sku == null || sku.isBlank() || priceJpy == null || priceJpy.signum() < 0
+                || priceVnd == null || priceVnd.signum() < 0
+                || stockQuantity == null || stockQuantity < 0
+                || nameVi == null || nameVi.isBlank()) {
+            throw new com.tungnx.hobbystore.exception.BadRequestException("Thông tin sản phẩm không hợp lệ");
+        }
 
         Product product;
         if (id != null) {
-            product = productRepository.findById(id).orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
+            product = productRepository.findById(id)
+                    .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
             
             product.getTranslations().size(); 
             product.getTranslations().clear(); 
@@ -75,13 +86,16 @@ public class AdminProductService {
         product.setStockQuantity(stockQuantity);
 
         if (manufacturerId != null) {
-            product.setManufacturer(manufacturerRepository.findById(manufacturerId).orElse(null));
+            product.setManufacturer(manufacturerRepository.findById(manufacturerId)
+                    .orElseThrow(() -> new com.tungnx.hobbystore.exception.BadRequestException("Hãng sản xuất không tồn tại")));
         }
         if (seriesId != null) {
-            product.setSeries(seriesRepository.findById(seriesId).orElse(null));
+            product.setSeries(seriesRepository.findById(seriesId)
+                    .orElseThrow(() -> new com.tungnx.hobbystore.exception.BadRequestException("Series không tồn tại")));
         }
         if (categoryId != null) {
-            product.setCategory(categoryRepository.findById(categoryId).orElse(null));
+            product.setCategory(categoryRepository.findById(categoryId)
+                    .orElseThrow(() -> new com.tungnx.hobbystore.exception.BadRequestException("Danh mục không tồn tại")));
         }
 
         if (product.getId() == null) {
@@ -92,6 +106,21 @@ public class AdminProductService {
             product.setStatus(ProductStatus.valueOf(status)); 
         } else if (id == null) {
             product.setStatus(ProductStatus.IN_STOCK); 
+        }
+
+        if (isPreorder != null) {
+            product.setIsPreorder(isPreorder);
+        } else if (product.getStatus() == ProductStatus.PRE_ORDER) {
+            product.setIsPreorder(true);
+        }
+        if (depositAmount != null) {
+            if (depositAmount.signum() < 0 || depositAmount.compareTo(priceVnd) > 0) {
+                throw new com.tungnx.hobbystore.exception.BadRequestException("Tiền cọc không hợp lệ");
+            }
+            product.setDepositAmount(depositAmount);
+        }
+        if (expectedReleaseDate != null) {
+            product.setExpectedReleaseDate(expectedReleaseDate);
         }
 
         if (releaseDate != null) {
@@ -143,7 +172,7 @@ public class AdminProductService {
     @Transactional
     public void deleteProduct(Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
         
         product.setIsDeleted(true); 
         productRepository.save(product);
@@ -152,11 +181,12 @@ public class AdminProductService {
     @Transactional
     public void restoreProduct(Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy sản phẩm để khôi phục"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm để khôi phục"));
         
         product.setIsDeleted(false); 
         productRepository.save(product);
     }
+    @Transactional
     public List<Map<String, Object>> getAllProductsForAdmin(String langCode) {
         List<Product> products = productRepository.findAll(); 
         
@@ -213,7 +243,7 @@ public class AdminProductService {
                     String thumbnail = null;
                     if (p.getImages() != null && !p.getImages().isEmpty()) {
                         thumbnail = p.getImages().stream()
-                                .filter(img -> img.getIsThumbnail()) 
+                                .filter(img -> Boolean.TRUE.equals(img.getIsThumbnail()))
                                 .map(img -> img.getImageUrl())        
                                 .findFirst()                          
                                 .orElse(p.getImages().get(0).getImageUrl());
@@ -224,8 +254,61 @@ public class AdminProductService {
                 })
                 .collect(Collectors.toList());
     }
-    public Page<Product> getProductsForAdminWithPagination(int page, int size, String keyword, Long categoryId, Long manufacturerId) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
-        return productRepository.searchProductsAdmin(keyword, categoryId, manufacturerId, pageable);
-}
+    @Transactional
+    public Page<Map<String, Object>> getProductsForAdminWithPagination(
+            int page, int size, String keyword, Long categoryId, Long manufacturerId) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "id"));
+        return productRepository.searchProductsAdmin(keyword, categoryId, manufacturerId, pageable)
+                .map(this::toAdminProductMap);
+    }
+
+    private Map<String, Object> toAdminProductMap(Product product) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", product.getId());
+        map.put("sku", product.getSku());
+        map.put("priceJpy", product.getPriceJpy());
+        map.put("priceVnd", product.getPriceVnd());
+        map.put("stockQuantity", product.getStockQuantity());
+        map.put("status", product.getStatus());
+        map.put("conditionRank", product.getConditionRank());
+        map.put("releaseDate", product.getReleaseDate());
+        map.put("isDeleted", Boolean.TRUE.equals(product.getIsDeleted()));
+        map.put("isPreorder", Boolean.TRUE.equals(product.getIsPreorder()));
+        map.put("depositAmount", product.getDepositAmount());
+        map.put("expectedReleaseDate", product.getExpectedReleaseDate());
+        map.put("category", product.getCategory());
+        map.put("manufacturer", product.getManufacturer());
+        map.put("series", product.getSeries());
+
+        List<Map<String, Object>> translations = product.getTranslations().stream().map(translation -> {
+            Map<String, Object> data = new HashMap<>();
+            data.put("languageCode", translation.getId().getLanguageCode());
+            data.put("name", translation.getName());
+            data.put("description", translation.getDescription());
+            return data;
+        }).toList();
+        map.put("translations", translations);
+        map.put("name", product.getTranslations().stream()
+                .filter(translation -> "vi".equalsIgnoreCase(translation.getId().getLanguageCode()))
+                .map(ProductTranslation::getName)
+                .findFirst().orElse(product.getSku()));
+
+        List<Map<String, Object>> images = product.getImages().stream().map(image -> {
+            Map<String, Object> data = new HashMap<>();
+            data.put("imageUrl", image.getImageUrl());
+            data.put("isThumbnail", image.getIsThumbnail());
+            data.put("displayOrder", image.getDisplayOrder());
+            return data;
+        }).toList();
+        map.put("images", images);
+        map.put("thumbnail", images.stream()
+                .filter(image -> Boolean.TRUE.equals(image.get("isThumbnail")))
+                .map(image -> (String) image.get("imageUrl"))
+                .findFirst()
+                .orElse(images.isEmpty() ? null : (String) images.get(0).get("imageUrl")));
+        return map;
+    }
 }

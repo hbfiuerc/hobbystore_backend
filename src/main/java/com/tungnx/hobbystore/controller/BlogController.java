@@ -58,6 +58,7 @@ public class BlogController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getBlogById(@PathVariable Long id) {
         return blogRepository.findById(id)
+                .filter(Blog::isPublished)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

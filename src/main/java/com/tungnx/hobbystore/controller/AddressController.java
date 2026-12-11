@@ -2,10 +2,7 @@ package com.tungnx.hobbystore.controller;
 
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,30 +15,28 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Address;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.exception.BadRequestException;
+import com.tungnx.hobbystore.exception.ForbiddenException;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.AddressRepository;
-import com.tungnx.hobbystore.repository.UserRepository;
+import com.tungnx.hobbystore.service.CurrentUserService;
 
 @RestController
 @RequestMapping("/api/addresses")
 public class AddressController {
 
-    @Autowired
-    private AddressRepository addressRepository;
+    private final AddressRepository addressRepository;
+    private final CurrentUserService currentUserService;
 
-    @Autowired
-    private UserRepository userRepository;
-
-    
-    private User getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return userRepository.findByUsername(authentication.getName())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy User"));
+    public AddressController(AddressRepository addressRepository, CurrentUserService currentUserService) {
+        this.addressRepository = addressRepository;
+        this.currentUserService = currentUserService;
     }
 
     
     @GetMapping
     public ResponseEntity<List<Address>> getMyAddresses() {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         return ResponseEntity.ok(addressRepository.findByUserIdOrderByIsDefaultDesc(user.getId()));
     }
 
@@ -49,7 +44,9 @@ public class AddressController {
     @PostMapping
     @Transactional
     public ResponseEntity<?> addAddress(@RequestBody Address address) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
+        validateAddress(address);
+        address.setId(null);
         address.setUser(user);
 
         List<Address> existing = addressRepository.findByUserIdOrderByIsDefaultDesc(user.getId());
@@ -71,12 +68,12 @@ public class AddressController {
     @PutMapping("/{id}/set-default")
     @Transactional
     public ResponseEntity<?> setDefault(@PathVariable Long id) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy địa chỉ"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy địa chỉ"));
 
         if (!address.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(403).body("Không có quyền!");
+            throw new ForbiddenException("Bạn không có quyền thao tác địa chỉ này");
         }
 
         
@@ -88,16 +85,34 @@ public class AddressController {
 
     
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<?> deleteAddress(@PathVariable Long id) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy địa chỉ"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy địa chỉ"));
 
         if (!address.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(403).body("Không có quyền!");
+            throw new ForbiddenException("Bạn không có quyền thao tác địa chỉ này");
         }
 
+        boolean wasDefault = Boolean.TRUE.equals(address.getIsDefault());
         addressRepository.delete(address);
+        addressRepository.flush();
+        if (wasDefault) {
+            addressRepository.findByUserIdOrderByIsDefaultDesc(user.getId()).stream()
+                    .findFirst()
+                    .ifPresent(next -> next.setIsDefault(true));
+        }
         return ResponseEntity.ok("Đã xóa địa chỉ");
+    }
+
+    private void validateAddress(Address address) {
+        if (address.getRecipientName() == null || address.getRecipientName().isBlank()
+                || address.getPhoneNumber() == null || !address.getPhoneNumber().matches("\\d{10,11}")
+                || address.getAddressLine() == null || address.getAddressLine().isBlank()
+                || address.getCity() == null || address.getCity().isBlank()
+                || address.getDistrict() == null || address.getDistrict().isBlank()) {
+            throw new BadRequestException("Thông tin địa chỉ không hợp lệ");
+        }
     }
 }

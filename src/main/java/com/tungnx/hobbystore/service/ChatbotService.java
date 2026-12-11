@@ -41,7 +41,7 @@
 //                             .findFirst()
 //                             .orElse(p.getTranslations().get(0).getName());
 //                 }
-                
+
 //                 String statusText = (p.getStatus() != null) ? p.getStatus().name() : "CHƯA_CẬP_NHẬT";
 
 //                 productInfo.append("- ").append(productName)
@@ -175,11 +175,12 @@ public class ChatbotService {
         cachedProducts = productRepository.findAllForAI();
     }    
 
-    private static final int TOP_K_RESULTS = 5;
+    private static final int TOP_K_RESULTS = 10;
 
     public String getChatbotResponse(String userMessage, List<Map<String, String>> history) {
         try {
             List<Product> allProducts = this.cachedProducts;
+            int totalProducts = allProducts.size();
 
             List<Product> topKProducts = allProducts.stream()
                 .sorted((p1, p2) -> Double.compare(
@@ -210,18 +211,22 @@ public class ChatbotService {
             }
 
          
-            String systemContext = "Bạn là nhân viên tư vấn bán hàng chuyên nghiệp và dễ thương của JP Hobby Store. " +
-                    "Dưới đây là thông tin các sản phẩm phù hợp nhất với câu hỏi HIỆN TẠI của khách:\n" + 
-                    productInfo.toString() +
-                    "\n\n--- QUY TẮC TRẢ LỜI BẮT BUỘC ---\n" +
-                    "1. Không bao giờ nói câu 'Tôi đã lọc ra...'. Hãy tư vấn tự nhiên.\n" +
-                    "2. Dựa vào LỊCH SỬ TRÒ CHUYỆN bên dưới để hiểu khách đang ám chỉ sản phẩm nào (nếu khách dùng từ 'nó', 'cái đó').\n" +
-                    "3. Nếu thông tin vượt ngoài khả năng hoặc danh sách trên, hãy xin lỗi khéo léo.\n\n" +
-                    "--- LỊCH SỬ TRÒ CHUYỆN TRƯỚC ĐÓ ---\n" +
-                    (historyText.length() > 0 ? historyText.toString() : "(Chưa có lịch sử)\n") +
-                    "\n--- CÂU HỎI MỚI NHẤT CỦA KHÁCH ---\n" +
-                    "Khách hàng: " + userMessage + "\n" +
-                    "Bạn (Bot):";
+            String systemContext = "Bạn là nhân viên tư vấn bán hàng chuyên nghiệp của JP Hobby Store.\n" +
+                "THÔNG TIN HỆ THỐNG:\n" +
+                "- Tổng số sản phẩm hiện có trong toàn bộ cửa hàng: " + totalProducts + " sản phẩm.\n" +
+                "- Danh sách chi tiết " + topKProducts.size() + " sản phẩm liên quan nhất: \n" + productInfo.toString() + "\n" +
+                
+                "\n--- QUY TẮC TƯ VẤN BẮT BUỘC ---\n" +
+                "1. TUYỆT ĐỐI KHÔNG nói 'cửa hàng chỉ có 10 sản phẩm'. Nếu khách hỏi số lượng, hãy dùng con số " + totalProducts + ".\n" +
+                "2. Nếu khách dùng đại từ 'nó', 'cái đó', 'sản phẩm cuối', hãy đối chiếu với LỊCH SỬ TRÒ CHUYỆN bên dưới để xác định khách đang nói về sản phẩm nào.\n" +
+                "3. Khi khách hỏi về đặc điểm hoặc thông số, hãy đọc kỹ mục 'Mô tả chi tiết' trong danh sách phía trên để trả lời.\n" +
+                "4. Luôn trả lời bằng tiếng Việt, thân thiện và dùng emoji phù hợp.\n\n" +
+
+                "--- LỊCH SỬ TRÒ CHUYỆN ---\n" +
+                (historyText.length() > 0 ? historyText.toString() : "(Chưa có hội thoại trước đó)\n") +
+                "\n--- CÂU HỎI MỚI NHẤT ---\n" +
+                "Khách hàng: " + userMessage + "\n" +
+                "Bạn (Bot):";
 
             return callGeminiApi(systemContext);
 
@@ -236,6 +241,7 @@ public class ChatbotService {
     private String getProductSearchString(Product p) {
         String name = getProductNameVi(p);
         String category = (p.getCategory() != null) ? p.getCategory().getSlug() : "";
+        String desc = getProductDescriptionVi(p);
         
         StringBuilder hiddenTags = new StringBuilder();
         
@@ -249,7 +255,7 @@ public class ChatbotService {
 
         hiddenTags.append("mới new "); 
 
-        return (name + " " + category + " " + p.getSku() + " " + hiddenTags.toString()).toLowerCase();
+        return (name + " " + category + " " + p.getSku() + " " + hiddenTags.toString() + " " + desc).toLowerCase();
     }
 
     private String getProductNameVi(Product p) {
@@ -327,7 +333,12 @@ public class ChatbotService {
 
     public String generateBlogContent(String prompt) {
         try {
-            String systemContext = "Bạn là một chuyên gia viết nội dung Content Marketing... " + prompt;
+            String systemContext = "Bạn là một chuyên gia Content Marketing cho JP Hobby Store. " +
+                    "Hãy viết bài Blog lôi cuốn, chuẩn SEO cho chủ đề sau: " + prompt + "\n\n" +
+                    "--- YÊU CẦU TỐI THƯỢNG (TUYỆT ĐỐI TUÂN THỦ) ---\n" +
+                    "1. KHÔNG được mở bài bằng các câu giao tiếp, chào hỏi, hay nhận vai (Ví dụ: KHÔNG dùng 'Tuyệt vời!', 'Chào bạn', 'Với vai trò là...').\n" +
+                    "2. Bắt đầu ngay lập tức vào nội dung bài viết.\n" +
+                    "3. Chỉ trả về nội dung bằng HTML thuần túy (sử dụng <h2>, <h3>, <p>, <ul>, <li>...). Không dùng thẻ markdown như ```html.";
             String aiContent = callGeminiApi(systemContext);
             return aiContent.replace("```html", "").replace("```", "").trim();
         } catch (Exception e) {
@@ -346,7 +357,7 @@ public class ChatbotService {
             
             if (desc != null && !desc.isBlank()) {
                 desc = desc.replaceAll("<[^>]*>", " ").trim();
-                return desc.length() > 500 ? desc.substring(0, 500) + "..." : desc;
+                return desc.length() > 3000 ? desc.substring(0, 3000) + "..." : desc;
             }
         }
         return "Chưa có thông tin mô tả chi tiết.";

@@ -2,7 +2,6 @@ package com.tungnx.hobbystore.controller;
 
 import java.time.Year;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -15,13 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.tungnx.hobbystore.dto.OrderStatusUpdateDTO;
-import com.tungnx.hobbystore.repository.CategoryRepository;
-import com.tungnx.hobbystore.repository.ManufacturerRepository;
-import com.tungnx.hobbystore.repository.OrderRepository;
-import com.tungnx.hobbystore.repository.ProductRepository;
-import com.tungnx.hobbystore.repository.SeriesRepository;
-import com.tungnx.hobbystore.repository.UserRepository;
-import com.tungnx.hobbystore.service.AdminProductService;
+import com.tungnx.hobbystore.exception.BadRequestException;
 import com.tungnx.hobbystore.service.AdminService;
 import com.tungnx.hobbystore.service.CloudinaryService;
 import com.tungnx.hobbystore.service.OrderService;
@@ -30,77 +23,42 @@ import com.tungnx.hobbystore.service.OrderService;
 @RequestMapping("/api/admin")
 public class AdminController {
 
-    @Autowired
-    private CloudinaryService cloudinaryService;
+    private final CloudinaryService cloudinaryService;
+    private final AdminService adminService;
+    private final OrderService orderService;
 
-    @Autowired
-    private AdminService adminService;
-
-    @Autowired
-    private OrderService orderService;
-
-    @Autowired
-    private AdminProductService adminProductService;
-
-    @Autowired private OrderRepository orderRepository;
-    @Autowired private ProductRepository productRepository;
-    @Autowired private UserRepository userRepository;
-
-    @Autowired private ManufacturerRepository manufacturerRepository;
-    @Autowired private SeriesRepository seriesRepository;
-    @Autowired private CategoryRepository categoryRepository;
+    public AdminController(
+            CloudinaryService cloudinaryService,
+            AdminService adminService,
+            OrderService orderService) {
+        this.cloudinaryService = cloudinaryService;
+        this.adminService = adminService;
+        this.orderService = orderService;
+    }
 
     @PostMapping("/upload")
-    public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file) {
-        String imageUrl = cloudinaryService.uploadFile(file);
-        return ResponseEntity.ok(imageUrl);
+    public ResponseEntity<String> uploadImage(@RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            throw new BadRequestException("Tệp tải lên không được để trống");
+        }
+        return ResponseEntity.ok(cloudinaryService.uploadFile(file));
     }
 
     @GetMapping("/dashboard")
-    public ResponseEntity<?> getDashboardStats(@RequestParam(defaultValue = "2026") int year) {
-        if (year == 0) {
-            year = Year.now().getValue();
-        }
-        return ResponseEntity.ok(adminService.getDashboardStats(year));
+    public ResponseEntity<?> getDashboardStats(
+            @RequestParam(defaultValue = "0") int year) {
+        int selectedYear = year == 0 ? Year.now().getValue() : year;
+        return ResponseEntity.ok(adminService.getDashboardStats(selectedYear));
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<?> updateOrderStatus(@PathVariable Long id, @RequestBody OrderStatusUpdateDTO request) {
-        return ResponseEntity.ok(orderService.updateOrderStatus(id, request.getStatus()));
+    public ResponseEntity<String> updateOrderStatus(
+            @PathVariable Long id,
+            @RequestBody OrderStatusUpdateDTO request) {
+        if (request.getStatus() == null) {
+            throw new BadRequestException("Thiếu trạng thái đơn hàng");
+        }
+        orderService.updateOrderStatus(id, request.getStatus());
+        return ResponseEntity.ok("Cập nhật trạng thái thành công");
     }
-
-    // @GetMapping("/stats")
-    // public ResponseEntity<?> getDashboardStatsOverview() {
-    //     Map<String, Object> response = new HashMap<>();
-
-    //     BigDecimal totalRevenue = orderRepository.sumTotalRevenue();
-    //     response.put("totalRevenue", totalRevenue != null ? totalRevenue : BigDecimal.ZERO);
-    //     response.put("totalOrders", orderRepository.count());
-    //     response.put("totalProducts", productRepository.count());
-    //     response.put("totalUsers", userRepository.count());
-
-    //     int currentYear = Year.now().getValue();
-    //     List<MonthlyRevenue> revenueData = orderRepository.getMonthlyRevenue(currentYear);
-    //     List<Map<String, Object>> chartData = new java.util.ArrayList<>();
-        
-    //     for (int i = 1; i <= 12; i++) {
-    //         Map<String, Object> monthData = new HashMap<>();
-    //         monthData.put("month", "T" + String.format("%02d", i));
-    //         monthData.put("revenue", 0);
-    //         chartData.add(monthData);
-    //     }
-
-    //     if (revenueData != null) {
-    //         for (MonthlyRevenue data : revenueData) {
-    //             int monthIndex = data.getMonth() - 1; 
-    //             if (monthIndex >= 0 && monthIndex < 12) {
-    //                 chartData.get(monthIndex).put("revenue", data.getTotalAmount());
-    //             }
-    //         }
-    //     }
-
-    //     response.put("chartData", chartData);
-    //     return ResponseEntity.ok(response);
-    // }
-
 }

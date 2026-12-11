@@ -61,4 +61,9 @@ public class Cart {
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+
+    public void markUpdated() {
+        this.updatedAt = LocalDateTime.now();
+        this.emailSent = false;
+    }
 }

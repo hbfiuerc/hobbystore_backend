@@ -3,6 +3,7 @@ package com.tungnx.hobbystore.controller;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -48,14 +49,19 @@ public class AdminProductController {
             @RequestParam(required = false) String status, 
             @RequestParam(required = false) String conditionRank,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate releaseDate,
+            @RequestParam(required = false) Boolean isPreorder,
+            @RequestParam(required = false) BigDecimal depositAmount,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expectedReleaseDate,
             
             @RequestPart(value = "images", required = false) List<MultipartFile> images) { 
 
         
-        return ResponseEntity.ok(adminProductService.saveProductWithImages(
+        var savedProduct = adminProductService.saveProductWithImages(
                 id, sku, priceJpy, priceVnd, stockQuantity, 
                 nameVi, descVi, nameJa, descJa, manufacturerId, 
-                seriesId, categoryId, status, conditionRank,releaseDate, images));
+                seriesId, categoryId, status, conditionRank, releaseDate,
+                isPreorder, depositAmount, expectedReleaseDate, images);
+        return ResponseEntity.ok(Map.of("id", savedProduct.getId(), "message", "Lưu sản phẩm thành công"));
     }
 
     @DeleteMapping("/{id}")

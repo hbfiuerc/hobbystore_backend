@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Role;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.exception.BadRequestException;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.RoleRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
 
@@ -62,7 +64,7 @@ public class AdminUserController {
         user.setPassword(passwordEncoder.encode(request.getPassword()));
 
         Role role = roleRepository.findByName(request.getRole())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Role: " + request.getRole()));
+                .orElseThrow(() -> new BadRequestException("Không tìm thấy Role: " + request.getRole()));
         user.setRoles(Set.of(role));
 
         userRepository.save(user);
@@ -87,7 +89,7 @@ public class AdminUserController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN')")
     public ResponseEntity<?> toggleUserStatus(@PathVariable Long id) {
         User user = userRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy người dùng"));
         
         if (user.getUsername().equals("admin")) {
             return ResponseEntity.badRequest().body("Không thể khóa tài khoản Admin hệ thống!");

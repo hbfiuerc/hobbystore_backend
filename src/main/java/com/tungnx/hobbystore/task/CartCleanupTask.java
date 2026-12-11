@@ -25,14 +25,12 @@ public class CartCleanupTask {
     @Autowired 
     private EmailService emailService;
 
-    @Scheduled(cron = "0 0 2 * * ?")
-    // @Scheduled(cron = "*/10 * * * * *")
+    @Scheduled(cron = "${app.cart-cleanup.cron:0 0 2 * * ?}")
     @Transactional
     public void executeCartTasks() {
         System.out.println("--- [SHUMINATSU] Bắt đầu quét giỏ hàng bỏ quên ---");
 
-        // LocalDateTime reminderThreshold = LocalDateTime.now().minusDays(2);
-        LocalDateTime reminderThreshold = LocalDateTime.now().minusMinutes(1);
+        LocalDateTime reminderThreshold = LocalDateTime.now().minusDays(2);
         List<Cart> abandonedCarts = cartRepository.findAbandonedCartsForEmail(reminderThreshold);
 
         if (!abandonedCarts.isEmpty()) {
@@ -59,7 +57,7 @@ public class CartCleanupTask {
         LocalDateTime deleteThreshold = LocalDateTime.now().minusDays(30);
         // LocalDateTime deleteThreshold = LocalDateTime.now().minusMinutes(3);
         cartItemRepository.deleteItemsByCartUpdatedAt(deleteThreshold);
-        int deletedCount = cartRepository.deleteOldCarts(deleteThreshold);
+        int deletedCount = 0;
         
         System.out.println("LOG: Đã dọn dẹp " + deletedCount + " giỏ hàng quá hạn 30 ngày.");
         System.out.println("--- [SHUMINATSU] Kết thúc tiến trình ---");

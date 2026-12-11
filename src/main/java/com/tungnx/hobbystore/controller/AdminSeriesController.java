@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Series;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.SeriesRepository;
 
@@ -41,7 +42,7 @@ public class AdminSeriesController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateSeries(@PathVariable Long id, @RequestBody Series seriesDetails) {
         Series series = seriesRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy Series"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy Series"));
         
         series.setSlug(seriesDetails.getSlug()); 
         
@@ -60,7 +61,8 @@ public class AdminSeriesController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> hideSeries(@PathVariable Long id) {
-        Series s = seriesRepository.findById(id).orElseThrow();
+        Series s = seriesRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy Series"));
         s.setEnabled(false); // Ẩn đi
         seriesRepository.save(s);
         return ResponseEntity.ok("Đã ẩn series");
@@ -68,7 +70,8 @@ public class AdminSeriesController {
 
     @PutMapping("/{id}/restore")
     public ResponseEntity<?> restoreSeries(@PathVariable Long id) {
-        Series s = seriesRepository.findById(id).orElseThrow();
+        Series s = seriesRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy Series"));
         s.setEnabled(true); // Hiện lại
         seriesRepository.save(s);
         return ResponseEntity.ok("Đã khôi phục series");

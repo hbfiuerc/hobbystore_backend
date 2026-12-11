@@ -7,13 +7,19 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 
 import com.tungnx.hobbystore.dto.stats.MonthlyRevenue;
 import com.tungnx.hobbystore.dto.stats.OrderStatusStat;
 import com.tungnx.hobbystore.entity.Order;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 
 public interface OrderRepository extends JpaRepository<Order, Long>{
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT o FROM Order o WHERE o.id = :id")
+    Optional<Order> findByIdForUpdate(@Param("id") Long id);
     
     // Thống kê
     // Chỉ tính các đơn hàng đã hoàn tất 
@@ -31,9 +37,6 @@ public interface OrderRepository extends JpaRepository<Order, Long>{
     List<OrderStatusStat> getOrderStatusStats();
     
     // Lấy doanh thu của ngày hôm nay 
-    @Query("SELECT SUM(o.finalAmount) FROM Order o WHERE DATE(o.createdAt) = CURRENT_DATE AND o.status = 'COMPLETED'")
-    Double getTodayRevenue();
-
     @Query("SELECT SUM(o.finalAmount) FROM Order o WHERE o.status = 'COMPLETED'")
     BigDecimal sumTotalRevenue();
 

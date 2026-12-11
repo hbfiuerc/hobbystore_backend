@@ -3,31 +3,29 @@ package com.tungnx.hobbystore.service;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.tungnx.hobbystore.dto.AddressDTO;
 import com.tungnx.hobbystore.entity.Address;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.exception.ForbiddenException;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.AddressRepository;
-import com.tungnx.hobbystore.repository.UserRepository;
 
 @Service
 public class AddressService {
 
-    @Autowired private AddressRepository addressRepository;
-    @Autowired private UserRepository userRepository;
+    private final AddressRepository addressRepository;
+    private final CurrentUserService currentUserService;
 
-    private User getCurrentUser() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        return userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+    public AddressService(AddressRepository addressRepository, CurrentUserService currentUserService) {
+        this.addressRepository = addressRepository;
+        this.currentUserService = currentUserService;
     }
 
     public List<AddressDTO> getMyAddresses() {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         return addressRepository.findByUserId(user.getId()).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
@@ -35,7 +33,7 @@ public class AddressService {
 
     @Transactional
     public AddressDTO addAddress(AddressDTO request) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         List<Address> existingAddresses = addressRepository.findByUserId(user.getId());
 
         Address address = new Address();
@@ -63,12 +61,12 @@ public class AddressService {
 
     @Transactional
     public AddressDTO updateAddress(Long id, AddressDTO request) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy địa chỉ"));
 
         if (!address.getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("Unauthorized access");
+            throw new ForbiddenException("Bạn không có quyền thao tác địa chỉ này");
         }
 
         if (Boolean.TRUE.equals(request.getIsDefault()) && !address.getIsDefault()) {
@@ -85,12 +83,12 @@ public class AddressService {
     }
 
     public void deleteAddress(Long id) {
-        User user = getCurrentUser();
+        User user = currentUserService.requireCurrentUser();
         Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy địa chỉ"));
         
         if (!address.getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("Unauthorized access");
+            throw new ForbiddenException("Bạn không có quyền thao tác địa chỉ này");
         }
         addressRepository.delete(address);
     }

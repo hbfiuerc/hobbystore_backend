@@ -7,11 +7,18 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.repository.query.Param;
 
 import com.tungnx.hobbystore.entity.Product;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Product p WHERE p.id = :id")
+    Optional<Product> findByIdForUpdate(@Param("id") Long id);
+
     @Query("SELECT p FROM Product p JOIN p.translations t WHERE t.id.languageCode = :lang AND LOWER(t.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Product> searchProducts(@Param("keyword") String keyword, @Param("lang") String lang);
 
@@ -27,7 +34,8 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.translations")
     List<Product> findAllWithTranslations();
 
-    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.translations LEFT JOIN FETCH p.category")
+    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.translations LEFT JOIN FETCH p.category " +
+           "WHERE p.isDeleted IS NULL OR p.isDeleted = false")
     List<Product> findAllForAI();
 
     @Query("SELECT p FROM Product p WHERE " +

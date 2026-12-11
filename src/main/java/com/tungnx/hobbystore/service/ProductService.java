@@ -12,10 +12,12 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.specification.ProductSpecification;
 
@@ -35,11 +37,14 @@ public class ProductService {
         map.put("status", product.getStatus());
         map.put("releaseDate", product.getReleaseDate());
         map.put("condition_rank", product.getConditionRank());
+        map.put("isPreorder", Boolean.TRUE.equals(product.getIsPreorder()));
+        map.put("depositAmount", product.getDepositAmount());
+        map.put("expectedReleaseDate", product.getExpectedReleaseDate());
 
         String thumbnail = null;
         if (product.getImages() != null && !product.getImages().isEmpty()) {
             thumbnail = product.getImages().stream()
-                    .filter(ProductImage::getIsThumbnail)
+                    .filter(image -> Boolean.TRUE.equals(image.getIsThumbnail()))
                     .map(ProductImage::getImageUrl)
                     .findFirst()
                     .orElse(product.getImages().get(0).getImageUrl());
@@ -109,6 +114,7 @@ public class ProductService {
         return map;
     }
 
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> getAllProducts(String langCode) {
         List<Product> products = productRepository.findAll();
         return products.stream()
@@ -116,6 +122,7 @@ public class ProductService {
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public Page<Map<String, Object>> searchProducts(
             String keyword, List<String> categorySlugs, List<String> seriesSlugs, List<Long> manufacturerIds, 
             BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {
@@ -132,16 +139,17 @@ public class ProductService {
                 .and(ProductSpecification.hasSeriesSlugs(seriesSlugs))     
                 .and(ProductSpecification.hasManufacturerIds(manufacturerIds));
 
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         Page<Product> productPage = productRepository.findAll(spec, pageable);
 
         return productPage.map(p -> convertToMap(p, langCode)); 
     }
 
+    @Transactional(readOnly = true)
     public Map<String, Object> getProductById(Long id, String langCode) {
         Product product = productRepository.findById(id)
                 .filter(p -> p.getIsDeleted() == null || !p.getIsDeleted())
-                .orElseThrow(() -> new RuntimeException("Sản phẩm không tồn tại!"));
+                .orElseThrow(() -> new NotFoundException("Sản phẩm không tồn tại"));
         
         
         return convertToMap(product, langCode);

@@ -1,7 +1,8 @@
 package com.tungnx.hobbystore.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,82 +13,65 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tungnx.hobbystore.dto.OrderCreatedResponse;
 import com.tungnx.hobbystore.dto.OrderRequest;
 import com.tungnx.hobbystore.entity.Order;
-import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.service.OrderService;
 import com.tungnx.hobbystore.service.PdfExportService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
 
-    @Autowired
-    private OrderService orderService;
+    private final OrderService orderService;
+    private final PdfExportService pdfExportService;
 
-    @Autowired
-    private PdfExportService pdfExportService;
-
-    @Autowired
-    private OrderRepository orderRepository;
+    public OrderController(OrderService orderService, PdfExportService pdfExportService) {
+        this.orderService = orderService;
+        this.pdfExportService = pdfExportService;
+    }
 
     @PostMapping
-    public ResponseEntity<?> createOrder(@RequestBody OrderRequest request) {
-        try {
-            return ResponseEntity.ok(orderService.createOrder(request));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<OrderCreatedResponse> createOrder(@Valid @RequestBody OrderRequest request) {
+        Order order = orderService.createOrder(request);
+        return ResponseEntity.ok(new OrderCreatedResponse(
+                order.getId(),
+                order.getStatus().name(),
+                order.getTotalAmount(),
+                order.getDiscountAmount(),
+                order.getFinalAmount(),
+                order.getPaymentAmountDue()));
     }
 
     @GetMapping("/my-orders")
     public ResponseEntity<?> getMyOrders(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size) {
-        
-        return ResponseEntity.ok(orderService.getMyOrders(PageRequest.of(page, size)));
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        return ResponseEntity.ok(orderService.getMyOrders(PageRequest.of(safePage, safeSize)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getOrderDetail(@PathVariable Long id) {
-        try {
-            return ResponseEntity.ok(orderService.getOrderDetail(id));
-        } catch (RuntimeException e) {
-            if (e.getMessage().equals("Bạn không có quyền xem đơn hàng này!")) {
-                return ResponseEntity.status(403).body(e.getMessage());
-            }
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.ok(orderService.getOrderDetail(id));
     }
+
     @GetMapping("/{id}/export-invoice")
-    public org.springframework.http.ResponseEntity<byte[]> exportInvoice(@PathVariable Long id) {
-        try {
-            Order order = orderRepository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng"));
-
-            byte[] pdfBytes = pdfExportService.generateOrderInvoicePdf(order);
-
-            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
-            headers.setContentType(org.springframework.http.MediaType.APPLICATION_PDF);
-            headers.setContentDispositionFormData("attachment", "JP_Hobby_Invoice_" + id + ".pdf");
-
-            return org.springframework.http.ResponseEntity.ok()
-                    .headers(headers)
-                    .body(pdfBytes);
-                    
-        } catch (Exception e) {
-            System.err.println("Lỗi xuất PDF: " + e.getMessage());
-            return org.springframework.http.ResponseEntity.internalServerError().build();
-        }
+    public ResponseEntity<byte[]> exportInvoice(@PathVariable Long id) throws Exception {
+        Order order = orderService.getInvoiceOrder(id);
+        byte[] pdfBytes = pdfExportService.generateOrderInvoicePdf(order);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=JP_Hobby_Invoice_" + id + ".pdf")
+                .body(pdfBytes);
     }
 
     @PutMapping("/{id}/cancel")
-    public ResponseEntity<?> cancelOrder(@PathVariable Long id) {
-        try {
-            orderService.cancelMyOrder(id);
-            return ResponseEntity.ok("Hủy đơn hàng thành công!");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<String> cancelOrder(@PathVariable Long id) {
+        orderService.cancelMyOrder(id);
+        return ResponseEntity.ok("Hủy đơn hàng thành công");
     }
 }

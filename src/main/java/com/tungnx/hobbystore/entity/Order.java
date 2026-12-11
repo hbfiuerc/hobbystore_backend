@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tungnx.hobbystore.enums.OrderStatus;
 
 import jakarta.persistence.CascadeType;
@@ -70,6 +71,12 @@ public class Order {
     @Column(name = "remaining_amount")
     private BigDecimal remainingAmount;
 
+    @Column(name = "payment_amount_due", precision = 38, scale = 2)
+    private BigDecimal paymentAmountDue;
+
+    @Column(name = "payment_txn_ref", length = 100, unique = true)
+    private String paymentTxnRef;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
@@ -78,6 +85,7 @@ public class Order {
 
     @ManyToOne(fetch = FetchType.LAZY) 
     @JoinColumn(name = "user_id") 
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User user;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
@@ -85,6 +93,7 @@ public class Order {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "coupon_id") 
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private Coupon coupon;
 
     @ManyToOne(fetch = FetchType.LAZY)

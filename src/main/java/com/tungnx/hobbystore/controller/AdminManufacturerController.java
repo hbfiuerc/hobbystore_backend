@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Manufacturer;
+import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.ManufacturerRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
 
@@ -42,7 +43,7 @@ public class AdminManufacturerController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
     public ResponseEntity<?> updateManufacturer(@PathVariable Long id, @RequestBody Manufacturer manufacturerDetails) {
         Manufacturer manufacturer = manufacturerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Manufacturer not found"));
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hãng sản xuất"));
         manufacturer.setName(manufacturerDetails.getName());
         
         return ResponseEntity.ok(manufacturerRepository.save(manufacturer));
@@ -60,7 +61,8 @@ public class AdminManufacturerController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> hideManufacturer(@PathVariable Long id) {
-        Manufacturer m = manufacturerRepository.findById(id).orElseThrow();
+        Manufacturer m = manufacturerRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hãng sản xuất"));
         m.setEnabled(false); // Ẩn đi
         manufacturerRepository.save(m);
         return ResponseEntity.ok("Đã ẩn hãng sản xuất");
@@ -68,7 +70,8 @@ public class AdminManufacturerController {
 
     @PutMapping("/{id}/restore")
     public ResponseEntity<?> restoreManufacturer(@PathVariable Long id) {
-        Manufacturer m = manufacturerRepository.findById(id).orElseThrow();
+        Manufacturer m = manufacturerRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy hãng sản xuất"));
         m.setEnabled(true); // Hiện lại
         manufacturerRepository.save(m);
         return ResponseEntity.ok("Đã khôi phục hãng sản xuất");
