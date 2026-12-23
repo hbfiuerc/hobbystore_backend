@@ -16,10 +16,13 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.tungnx.hobbystore.entity.Category;
+import com.tungnx.hobbystore.entity.Manufacturer;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.ProductImage;
 import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.ProductTranslationKey;
+import com.tungnx.hobbystore.entity.Series;
 import com.tungnx.hobbystore.enums.ProductStatus;
 import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.CategoryRepository;
@@ -279,9 +282,9 @@ public class AdminProductService {
         map.put("isPreorder", Boolean.TRUE.equals(product.getIsPreorder()));
         map.put("depositAmount", product.getDepositAmount());
         map.put("expectedReleaseDate", product.getExpectedReleaseDate());
-        map.put("category", product.getCategory());
-        map.put("manufacturer", product.getManufacturer());
-        map.put("series", product.getSeries());
+        map.put("category", toCategorySummary(product.getCategory()));
+        map.put("manufacturer", toManufacturerSummary(product.getManufacturer()));
+        map.put("series", toSeriesSummary(product.getSeries()));
 
         List<Map<String, Object>> translations = product.getTranslations().stream().map(translation -> {
             Map<String, Object> data = new HashMap<>();
@@ -310,5 +313,41 @@ public class AdminProductService {
                 .findFirst()
                 .orElse(images.isEmpty() ? null : (String) images.get(0).get("imageUrl")));
         return map;
+    }
+
+    private Map<String, Object> toCategorySummary(Category category) {
+        if (category == null) {
+            return null;
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", category.getId());
+        data.put("parentId", category.getParentId());
+        data.put("slug", category.getSlug());
+        data.put("enabled", category.getEnabled());
+        return data;
+    }
+
+    private Map<String, Object> toManufacturerSummary(Manufacturer manufacturer) {
+        if (manufacturer == null) {
+            return null;
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", manufacturer.getId());
+        data.put("name", manufacturer.getName());
+        data.put("logoUrl", manufacturer.getLogoUrl());
+        data.put("enabled", manufacturer.getEnabled());
+        data.put("website", manufacturer.getWebsite());
+        return data;
+    }
+
+    private Map<String, Object> toSeriesSummary(Series series) {
+        if (series == null) {
+            return null;
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("id", series.getId());
+        data.put("slug", series.getSlug());
+        data.put("enabled", series.getEnabled());
+        return data;
     }
 }

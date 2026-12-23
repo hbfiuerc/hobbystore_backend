@@ -38,6 +38,15 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
            "WHERE p.isDeleted IS NULL OR p.isDeleted = false")
     List<Product> findAllForAI();
 
+    @Query("SELECT DISTINCT p FROM Product p " +
+           "LEFT JOIN FETCH p.translations t " +
+           "LEFT JOIN FETCH p.category " +
+           "LEFT JOIN FETCH p.manufacturer " +
+           "LEFT JOIN FETCH p.series " +
+           "WHERE (p.isDeleted IS NULL OR p.isDeleted = false) " +
+           "AND (LOWER(p.sku) = LOWER(:reference) OR LOWER(t.name) = LOWER(:reference))")
+    List<Product> findExactActiveBySkuOrTranslationName(@Param("reference") String reference);
+
     @Query("SELECT p FROM Product p WHERE " +
            "(:search IS NULL OR :search = '' OR LOWER(p.sku) LIKE LOWER(CONCAT('%', :search, '%'))) AND " +
            "(:categoryId IS NULL OR p.category.id = :categoryId) AND " +

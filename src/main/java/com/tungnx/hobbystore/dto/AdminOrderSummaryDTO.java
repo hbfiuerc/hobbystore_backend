@@ -11,5 +11,6 @@ public record AdminOrderSummaryDTO(
         String recipientName,
         String recipientPhone,
         String paymentMethod,
+        String paymentStatus,
         String username) {
 }

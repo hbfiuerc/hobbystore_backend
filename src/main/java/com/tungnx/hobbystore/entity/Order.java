@@ -8,6 +8,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.tungnx.hobbystore.enums.OrderStatus;
+import com.tungnx.hobbystore.enums.PaymentStatus;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -77,8 +78,24 @@ public class Order {
     @Column(name = "payment_txn_ref", length = 100, unique = true)
     private String paymentTxnRef;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "payment_status", length = 30)
+    private PaymentStatus paymentStatus = PaymentStatus.UNPAID;
+
+    @Column(name = "payment_completed_at")
+    private LocalDateTime paymentCompletedAt;
+
+    @Column(name = "reservation_expires_at")
+    private LocalDateTime reservationExpiresAt;
+
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    @Column(name = "delivery_refusal_reason", length = 500)
+    private String deliveryRefusalReason;
+
+    @Column(name = "delivery_refused_at")
+    private LocalDateTime deliveryRefusedAt;
 
     @Column(name = "exchange_rate_at_purchase", precision = 10, scale = 4)
     private BigDecimal exchangeRate;

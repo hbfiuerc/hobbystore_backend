@@ -123,6 +123,14 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    public List<Map<String, Object>> getWishlistProducts(Long userId, String langCode) {
+        return productRepository.findProductsInWishlist(userId).stream()
+                .filter(product -> !Boolean.TRUE.equals(product.getIsDeleted()))
+                .map(product -> convertToMap(product, langCode))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Page<Map<String, Object>> searchProducts(
             String keyword, List<String> categorySlugs, List<String> seriesSlugs, List<Long> manufacturerIds, 
             BigDecimal minPrice, BigDecimal maxPrice, int page, int size, String langCode) {

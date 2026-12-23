@@ -54,12 +54,17 @@ public class AdminOrderController {
         if (status == null) {
             throw new BadRequestException("Thiếu trạng thái đơn hàng");
         }
-        orderService.updateOrderStatus(id, status);
+        orderService.updateOrderStatus(id, status, body.get("deliveryRefusalReason"));
         return ResponseEntity.ok("Cập nhật trạng thái thành công");
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getOrderDetail(@PathVariable Long id) {
         return ResponseEntity.ok(orderService.getAdminOrderDetail(id));
+    }
+
+    @GetMapping("/{id}/payments")
+    public ResponseEntity<?> getPaymentAttempts(@PathVariable Long id) {
+        return ResponseEntity.ok(orderService.getAdminPaymentAttempts(id));
     }
 }

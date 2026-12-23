@@ -1,9 +1,7 @@
 package com.tungnx.hobbystore.controller;
 
 import java.util.Collections;
-import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,17 +14,25 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.entity.Blog;
 import com.tungnx.hobbystore.repository.BlogRepository; 
-import com.tungnx.hobbystore.service.ChatbotService; 
+import com.tungnx.hobbystore.service.BlogContentGenerationService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/blogs")
 public class BlogController {
-    
-    @Autowired
-    private BlogRepository blogRepository;
-    
-    @Autowired
-    private ChatbotService chatbotService;
+
+    private final BlogRepository blogRepository;
+    private final BlogContentGenerationService blogContentGenerationService;
+
+    public BlogController(
+            BlogRepository blogRepository,
+            BlogContentGenerationService blogContentGenerationService) {
+        this.blogRepository = blogRepository;
+        this.blogContentGenerationService = blogContentGenerationService;
+    }
 
     @GetMapping
     public ResponseEntity<?> getPublishedBlogs() {
@@ -35,11 +41,8 @@ public class BlogController {
 
     @PostMapping("/generate")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_STAFF')")
-    public ResponseEntity<?> generateContent(@RequestBody Map<String, String> payload) {
-        String prompt = payload.get("prompt");
-        
-        String aiContent = chatbotService.generateBlogContent(prompt); 
-        
+    public ResponseEntity<?> generateContent(@Valid @RequestBody GenerateBlogRequest payload) {
+        String aiContent = blogContentGenerationService.generate(payload.prompt());
         return ResponseEntity.ok(Collections.singletonMap("content", aiContent));
     }
 
@@ -68,5 +71,11 @@ public class BlogController {
     public ResponseEntity<?> deleteBlog(@PathVariable Long id) {
         blogRepository.deleteById(id);
         return ResponseEntity.ok(Collections.singletonMap("message", "Đã xóa thành công!"));
+    }
+
+    public record GenerateBlogRequest(
+            @NotBlank(message = "Chủ đề bài viết không được để trống")
+            @Size(max = 500, message = "Chủ đề bài viết không được vượt quá 500 ký tự")
+            String prompt) {
     }
 }

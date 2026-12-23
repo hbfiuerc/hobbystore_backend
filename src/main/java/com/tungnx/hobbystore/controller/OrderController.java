@@ -42,7 +42,9 @@ public class OrderController {
                 order.getTotalAmount(),
                 order.getDiscountAmount(),
                 order.getFinalAmount(),
-                order.getPaymentAmountDue()));
+                order.getPaymentAmountDue(),
+                order.getPaymentStatus().name(),
+                order.getReservationExpiresAt()));
     }
 
     @GetMapping("/my-orders")

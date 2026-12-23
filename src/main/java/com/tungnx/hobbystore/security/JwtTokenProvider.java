@@ -38,11 +38,10 @@ public class JwtTokenProvider {
 
     @PostConstruct
     void initializeKey() {
+        byte[] decodedSecret;
         if (!StringUtils.hasText(jwtSecret)) {
             throw new IllegalStateException("JWT_SECRET is required and must be Base64 encoded");
         }
-
-        byte[] decodedSecret;
         try {
             decodedSecret = Decoders.BASE64.decode(jwtSecret);
         } catch (RuntimeException ex) {

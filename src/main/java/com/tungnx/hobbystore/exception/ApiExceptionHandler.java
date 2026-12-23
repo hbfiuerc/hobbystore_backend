@@ -7,9 +7,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import com.tungnx.hobbystore.ai.exception.RagUnavailableException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -35,6 +38,19 @@ public class ApiExceptionHandler {
         log.warn("Database constraint violation", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body("Dữ liệu đang được sử dụng hoặc đã tồn tại");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<String> handleAccessDenied(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body("Bạn không có quyền thực hiện thao tác này");
+    }
+
+    @ExceptionHandler(RagUnavailableException.class)
+    public ResponseEntity<String> handleRagUnavailable(RagUnavailableException ex) {
+        log.warn("AI dependency unavailable: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body("Dịch vụ AI đang tạm thời không khả dụng. Vui lòng thử lại sau");
     }
 
     @ExceptionHandler(Exception.class)

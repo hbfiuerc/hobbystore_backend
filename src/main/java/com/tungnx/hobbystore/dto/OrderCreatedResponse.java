@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 public record OrderCreatedResponse(
         Long id,
@@ -8,5 +9,7 @@ public record OrderCreatedResponse(
         BigDecimal totalAmount,
         BigDecimal discountAmount,
         BigDecimal finalAmount,
-        BigDecimal paymentAmountDue) {
+        BigDecimal paymentAmountDue,
+        String paymentStatus,
+        LocalDateTime reservationExpiresAt) {
 }

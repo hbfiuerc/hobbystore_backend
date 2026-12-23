@@ -3,6 +3,7 @@ package com.tungnx.hobbystore.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -23,26 +24,33 @@ import com.tungnx.hobbystore.dto.AdminOrderSummaryDTO;
 import com.tungnx.hobbystore.dto.OrderDetailDTO;
 import com.tungnx.hobbystore.dto.OrderHistoryDTO;
 import com.tungnx.hobbystore.dto.OrderRequest;
+import com.tungnx.hobbystore.dto.PaymentAttemptDTO;
 import com.tungnx.hobbystore.entity.Cart;
 import com.tungnx.hobbystore.entity.CartItem;
 import com.tungnx.hobbystore.entity.Order;
 import com.tungnx.hobbystore.entity.OrderItem;
+import com.tungnx.hobbystore.entity.PaymentAttempt;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.User;
 import com.tungnx.hobbystore.enums.OrderStatus;
+import com.tungnx.hobbystore.enums.PaymentAttemptStatus;
+import com.tungnx.hobbystore.enums.PaymentStatus;
 import com.tungnx.hobbystore.enums.ProductStatus;
 import com.tungnx.hobbystore.exception.BadRequestException;
 import com.tungnx.hobbystore.exception.ForbiddenException;
 import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.CartRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
+import com.tungnx.hobbystore.repository.PaymentAttemptRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
+import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.service.CouponService.CouponApplication;
 
 @Service
 public class OrderService {
 
     private static final BigDecimal DEFAULT_DEPOSIT_RATE = new BigDecimal("0.50");
+    private static final long ONLINE_PAYMENT_RESERVATION_MINUTES = 30;
     private static final Set<OrderStatus> USER_CANCELLABLE =
             EnumSet.of(OrderStatus.PENDING, OrderStatus.PENDING_DEPOSIT);
     private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = buildTransitions();
@@ -54,6 +62,8 @@ public class OrderService {
     private final CurrentUserService currentUserService;
     private final CartRepository cartRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final UserRepository userRepository;
+    private final PaymentAttemptRepository paymentAttemptRepository;
 
     public OrderService(
             ProductRepository productRepository,
@@ -62,7 +72,9 @@ public class OrderService {
             EmailService emailService,
             CurrentUserService currentUserService,
             CartRepository cartRepository,
-            SimpMessagingTemplate messagingTemplate) {
+            SimpMessagingTemplate messagingTemplate,
+            UserRepository userRepository,
+            PaymentAttemptRepository paymentAttemptRepository) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.couponService = couponService;
@@ -70,6 +82,8 @@ public class OrderService {
         this.currentUserService = currentUserService;
         this.cartRepository = cartRepository;
         this.messagingTemplate = messagingTemplate;
+        this.userRepository = userRepository;
+        this.paymentAttemptRepository = paymentAttemptRepository;
     }
 
     @Transactional
@@ -157,6 +171,12 @@ public class OrderService {
         order.setPaidAmount(BigDecimal.ZERO.setScale(2));
         order.setRemainingAmount(finalAmount);
         order.setStatus(depositPayment ? OrderStatus.PENDING_DEPOSIT : OrderStatus.PENDING);
+        if ("VNPAY".equals(paymentMethod) && paymentAmountDue.signum() > 0) {
+            order.setPaymentStatus(PaymentStatus.PENDING);
+            order.setReservationExpiresAt(LocalDateTime.now().plusMinutes(ONLINE_PAYMENT_RESERVATION_MINUTES));
+        } else {
+            order.setPaymentStatus(PaymentStatus.UNPAID);
+        }
 
         for (OrderItem item : order.getItems()) {
             Product product = item.getProduct();
@@ -165,6 +185,10 @@ public class OrderService {
 
         if (paymentAmountDue.signum() == 0 && !"COD".equals(paymentMethod)) {
             order.setStatus(depositPayment ? OrderStatus.DEPOSITED : OrderStatus.CONFIRMED);
+            order.setPaymentStatus(finalAmount.signum() == 0
+                    ? PaymentStatus.PAID
+                    : PaymentStatus.PARTIALLY_PAID);
+            if (finalAmount.signum() == 0) order.setPaymentCompletedAt(LocalDateTime.now());
             order.setRemainingAmount(finalAmount);
         }
 
@@ -176,7 +200,7 @@ public class OrderService {
         }
 
         if ("COD".equals(paymentMethod) || paymentAmountDue.signum() == 0) {
-            notifyOrderCreated(savedOrder, paymentAmountDue.signum() == 0);
+            notifyOrderCreated(savedOrder, savedOrder.getPaymentStatus() == PaymentStatus.PAID);
         }
         return savedOrder;
     }
@@ -202,6 +226,16 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public List<PaymentAttemptDTO> getAdminPaymentAttempts(Long orderId) {
+        if (!orderRepository.existsById(orderId)) {
+            throw new NotFoundException("Không tìm thấy đơn hàng");
+        }
+        return paymentAttemptRepository.findByOrderIdOrderByCreatedAtDesc(orderId).stream()
+                .map(this::toPaymentAttemptDto)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public Page<AdminOrderSummaryDTO> getAdminOrders(String keyword, Pageable pageable) {
         Page<Order> orders = StringUtils.hasText(keyword)
                 ? orderRepository.searchOrders(keyword.trim(), pageable)
@@ -216,6 +250,11 @@ public class OrderService {
 
     @Transactional
     public Order updateOrderStatus(Long orderId, String newStatusValue) {
+        return updateOrderStatus(orderId, newStatusValue, null);
+    }
+
+    @Transactional
+    public Order updateOrderStatus(Long orderId, String newStatusValue, String deliveryRefusalReason) {
         Order order = getOrderForUpdate(orderId);
         OrderStatus newStatus;
         try {
@@ -231,19 +270,72 @@ public class OrderService {
             throw new BadRequestException(
                     "Không thể chuyển trạng thái từ " + order.getStatus() + " sang " + newStatus);
         }
+        if ("VNPAY".equals(order.getPaymentMethod())
+                && (newStatus == OrderStatus.CONFIRMED || newStatus == OrderStatus.DEPOSITED)
+                && paymentStatus(order) != PaymentStatus.PAID
+                && paymentStatus(order) != PaymentStatus.PARTIALLY_PAID) {
+            throw new BadRequestException("Không thể xác nhận đơn VNPay khi cổng thanh toán chưa ghi nhận tiền");
+        }
         if (newStatus == OrderStatus.CANCELLED) {
             if (safe(order.getPaidAmount()).signum() > 0) {
                 throw new BadRequestException("Đơn đã thanh toán cần thực hiện quy trình hoàn tiền trước khi hủy");
             }
             cancelOrder(order);
+        } else if (newStatus == OrderStatus.DELIVERY_REFUSED) {
+            return recordDeliveryRefusal(order, deliveryRefusalReason);
         } else {
             order.setStatus(newStatus);
+            if (newStatus == OrderStatus.COMPLETED) {
+                recordRemainingAmountCollected(order);
+            }
         }
         return orderRepository.save(order);
     }
 
+    private Order recordDeliveryRefusal(Order order, String reason) {
+        if (!StringUtils.hasText(reason)) {
+            throw new BadRequestException("Cần nhập lý do khách không nhận hàng");
+        }
+        if (order.getUser() == null) {
+            throw new BadRequestException("Đơn hàng không gắn với tài khoản nên không thể ghi nhận vi phạm");
+        }
+
+        order.setStatus(OrderStatus.DELIVERY_REFUSED);
+        order.setDeliveryRefusalReason(reason.trim());
+        order.setDeliveryRefusedAt(LocalDateTime.now());
+        Order savedOrder = orderRepository.saveAndFlush(order);
+
+        User user = userRepository.findByIdForUpdate(order.getUser().getId())
+                .orElseThrow(() -> new NotFoundException("Không tìm thấy tài khoản đặt hàng"));
+        long refusalCount = orderRepository.countByUserIdAndStatus(user.getId(), OrderStatus.DELIVERY_REFUSED);
+
+        if (refusalCount >= 4) {
+            user.setEnabled(false);
+            user.setLockReason("Tự động khóa sau 4 lần không nhận hàng");
+            user.setLockedAt(LocalDateTime.now());
+            userRepository.save(user);
+            notifyUserRisk(user, refusalCount, true);
+        } else if (refusalCount == 3) {
+            notifyUserRisk(user, refusalCount, false);
+        }
+        return savedOrder;
+    }
+
+    private void notifyUserRisk(User user, long refusalCount, boolean locked) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", locked ? "USER_AUTO_LOCKED" : "USER_RISK_WARNING");
+        payload.put("userId", user.getId());
+        payload.put("username", user.getUsername());
+        payload.put("refusalCount", refusalCount);
+        payload.put("message", locked
+                ? "Tài khoản @" + user.getUsername() + " đã tự động bị khóa sau 4 lần không nhận hàng"
+                : "Tài khoản @" + user.getUsername() + " đã có 3 lần không nhận hàng");
+        payload.put("time", LocalTime.now().toString());
+        messagingTemplate.convertAndSend("/topic/admin-notifications", payload);
+    }
+
     @Transactional
-    public PaymentPreparation prepareVnpayPayment(Long orderId, String transactionReference) {
+    public PaymentPreparation prepareVnpayPayment(Long orderId) {
         User currentUser = currentUserService.requireCurrentUser();
         Order order = getOrderForUpdate(orderId);
         if (!order.getUser().getId().equals(currentUser.getId())) {
@@ -259,37 +351,116 @@ public class OrderService {
         if (amount.signum() <= 0) {
             throw new BadRequestException("Đơn hàng không còn số tiền cần thanh toán");
         }
-        order.setPaymentTxnRef(transactionReference);
+        if (order.getReservationExpiresAt() == null
+                || !order.getReservationExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new BadRequestException("Thời gian giữ hàng đã hết. Vui lòng tạo đơn hàng mới");
+        }
+        order.setPaymentStatus(PaymentStatus.PENDING);
         orderRepository.save(order);
-        return new PaymentPreparation(order.getId(), transactionReference, amount);
+        return new PaymentPreparation(order.getId(), amount, order.getReservationExpiresAt());
     }
 
     @Transactional
-    public void confirmOrderPayment(Long orderId) {
-        Order order = getOrderForUpdate(orderId);
-        if (order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.PENDING_DEPOSIT) {
-            return;
+    public PaymentCallbackResult applyVnpayResult(PaymentCallbackData data) {
+        PaymentAttempt reference = paymentAttemptRepository.findByTransactionReference(data.transactionReference())
+                .orElse(null);
+        if (reference == null) {
+            return PaymentCallbackResult.notFound();
         }
 
-        BigDecimal actualPaid = safe(order.getPaymentAmountDue());
-        if (order.getStatus() == OrderStatus.PENDING_DEPOSIT) {
-            order.setStatus(OrderStatus.DEPOSITED);
-        } else {
-            order.setStatus(OrderStatus.CONFIRMED);
+        Order order = getOrderForUpdate(reference.getOrder().getId());
+        PaymentAttempt attempt = paymentAttemptRepository
+                .findByTransactionReferenceForUpdate(data.transactionReference())
+                .orElse(null);
+        if (attempt == null) {
+            return PaymentCallbackResult.notFound();
         }
-        order.setPaidAmount(actualPaid);
-        order.setRemainingAmount(safe(order.getFinalAmount()).subtract(actualPaid).max(BigDecimal.ZERO));
+
+        if (attempt.getAmount().compareTo(data.amount()) != 0) {
+            return PaymentCallbackResult.amountMismatch();
+        }
+        if (attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED
+                || attempt.getStatus() == PaymentAttemptStatus.FAILED
+                || attempt.getStatus() == PaymentAttemptStatus.REQUIRES_REVIEW) {
+            return PaymentCallbackResult.alreadyProcessed(attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED);
+        }
+
+        copyProviderResult(attempt, data);
+        if (!data.successful()) {
+            attempt.setStatus(PaymentAttemptStatus.FAILED);
+            attempt.setProcessedAt(LocalDateTime.now());
+            if (USER_CANCELLABLE.contains(order.getStatus()) && safe(order.getPaidAmount()).signum() == 0) {
+                order.setPaymentStatus(PaymentStatus.FAILED);
+            }
+            paymentAttemptRepository.save(attempt);
+            orderRepository.save(order);
+            return PaymentCallbackResult.processed(false);
+        }
+
+        if (!USER_CANCELLABLE.contains(order.getStatus())
+                || paymentStatus(order) == PaymentStatus.PAID
+                || paymentStatus(order) == PaymentStatus.REFUND_PENDING
+                || safe(order.getPaidAmount()).add(attempt.getAmount()).compareTo(safe(order.getFinalAmount())) > 0) {
+            attempt.setStatus(PaymentAttemptStatus.REQUIRES_REVIEW);
+            attempt.setProcessedAt(LocalDateTime.now());
+            order.setPaidAmount(safe(order.getPaidAmount()).add(attempt.getAmount()));
+            order.setPaymentStatus(PaymentStatus.REFUND_PENDING);
+            order.setPaymentTxnRef(attempt.getTransactionReference());
+            paymentAttemptRepository.save(attempt);
+            orderRepository.save(order);
+            notifyPaymentReview(order, attempt);
+            return PaymentCallbackResult.processed(true);
+        }
+
+        BigDecimal totalPaid = safe(order.getPaidAmount()).add(attempt.getAmount());
+        order.setPaidAmount(totalPaid);
+        order.setRemainingAmount(safe(order.getFinalAmount()).subtract(totalPaid).max(BigDecimal.ZERO));
+        order.setPaymentStatus(totalPaid.compareTo(safe(order.getFinalAmount())) >= 0
+                ? PaymentStatus.PAID
+                : PaymentStatus.PARTIALLY_PAID);
+        order.setPaymentCompletedAt(LocalDateTime.now());
+        order.setPaymentTxnRef(attempt.getTransactionReference());
+        order.setReservationExpiresAt(null);
+        order.setStatus(order.getStatus() == OrderStatus.PENDING_DEPOSIT
+                ? OrderStatus.DEPOSITED
+                : OrderStatus.CONFIRMED);
+
+        attempt.setStatus(PaymentAttemptStatus.SUCCEEDED);
+        attempt.setProcessedAt(LocalDateTime.now());
+        cancelOtherPendingAttempts(order.getId(), attempt.getId());
+        paymentAttemptRepository.save(attempt);
         orderRepository.save(order);
         notifyOrderCreated(order, true);
+        return PaymentCallbackResult.processed(true);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderPaymentStatus getMyOrderPaymentStatus(Long orderId) {
+        User currentUser = currentUserService.requireCurrentUser();
+        Order order = getOrder(orderId);
+        if (order.getUser() == null || !order.getUser().getId().equals(currentUser.getId())) {
+            throw new ForbiddenException("Bạn không có quyền xem thanh toán của đơn hàng này");
+        }
+        return toPaymentStatus(order);
     }
 
     @Transactional
-    public void cancelFailedPayment(Long orderId) {
+    public void expirePendingPayment(Long orderId, LocalDateTime now) {
         Order order = getOrderForUpdate(orderId);
-        if (USER_CANCELLABLE.contains(order.getStatus()) && safe(order.getPaidAmount()).signum() == 0) {
-            cancelOrder(order);
-            orderRepository.save(order);
+        if (!USER_CANCELLABLE.contains(order.getStatus())
+                || safe(order.getPaidAmount()).signum() > 0
+                || order.getReservationExpiresAt() == null
+                || order.getReservationExpiresAt().isAfter(now)) {
+            return;
         }
+        paymentAttemptRepository.findByOrderIdAndStatus(orderId, PaymentAttemptStatus.PENDING)
+                .forEach(attempt -> {
+                    attempt.setStatus(PaymentAttemptStatus.EXPIRED);
+                    attempt.setProcessedAt(now);
+                });
+        cancelOrder(order);
+        order.setPaymentStatus(PaymentStatus.EXPIRED);
+        orderRepository.save(order);
     }
 
     @Transactional
@@ -329,8 +500,16 @@ public class OrderService {
             }
         }
         couponService.release(order.getCoupon());
+        paymentAttemptRepository.findByOrderIdAndStatus(order.getId(), PaymentAttemptStatus.PENDING)
+                .forEach(attempt -> {
+                    attempt.setStatus(PaymentAttemptStatus.CANCELLED);
+                    attempt.setProcessedAt(LocalDateTime.now());
+                });
         order.setStatus(OrderStatus.CANCELLED);
-        order.setPaymentTxnRef(null);
+        order.setReservationExpiresAt(null);
+        if (safe(order.getPaidAmount()).signum() == 0) {
+            order.setPaymentStatus(PaymentStatus.CANCELLED);
+        }
     }
 
     private void addQuantity(Map<Long, Integer> quantities, Long productId, Integer quantity) {
@@ -383,7 +562,7 @@ public class OrderService {
 
     private String normalizePaymentMethod(String paymentMethod) {
         String normalized = paymentMethod == null ? "" : paymentMethod.trim().toUpperCase(Locale.ROOT);
-        if (!Set.of("COD", "VNPAY", "BANK_TRANSFER").contains(normalized)) {
+        if (!Set.of("COD", "VNPAY").contains(normalized)) {
             throw new BadRequestException("Phương thức thanh toán không hợp lệ");
         }
         return normalized;
@@ -428,10 +607,17 @@ public class OrderService {
         dto.setId(order.getId());
         dto.setCreatedAt(order.getCreatedAt());
         dto.setStatus(order.getStatus().name());
+        dto.setDeliveryRefusalReason(order.getDeliveryRefusalReason());
+        dto.setDeliveryRefusedAt(order.getDeliveryRefusedAt());
         dto.setRecipientName(order.getRecipientName());
         dto.setRecipientPhone(order.getRecipientPhone());
         dto.setShippingAddress(order.getShippingAddress());
         dto.setPaymentMethod(order.getPaymentMethod());
+        dto.setPaymentStatus(paymentStatus(order).name());
+        dto.setPaymentAmountDue(order.getPaymentAmountDue());
+        dto.setPaymentCompletedAt(order.getPaymentCompletedAt());
+        dto.setReservationExpiresAt(order.getReservationExpiresAt());
+        dto.setCanRetryPayment(canRetryPayment(order, LocalDateTime.now()));
         dto.setTotalAmount(order.getTotalAmount());
         dto.setFinalAmount(order.getFinalAmount());
         dto.setPaidAmount(order.getPaidAmount());
@@ -460,7 +646,26 @@ public class OrderService {
                 order.getRecipientName(),
                 order.getRecipientPhone(),
                 order.getPaymentMethod(),
+                paymentStatus(order).name(),
                 order.getUser() == null ? null : order.getUser().getUsername());
+    }
+
+    private PaymentAttemptDTO toPaymentAttemptDto(PaymentAttempt attempt) {
+        return new PaymentAttemptDTO(
+                attempt.getId(),
+                attempt.getProvider(),
+                attempt.getTransactionReference(),
+                attempt.getAmount(),
+                attempt.getStatus().name(),
+                attempt.getProviderTransactionNo(),
+                attempt.getResponseCode(),
+                attempt.getTransactionStatus(),
+                attempt.getBankCode(),
+                attempt.getCardType(),
+                attempt.getCreatedAt(),
+                attempt.getExpiresAt(),
+                attempt.getPayDate(),
+                attempt.getProcessedAt());
     }
 
     private String productImage(Product product) {
@@ -476,6 +681,7 @@ public class OrderService {
 
     private void notifyOrderCreated(Order order, boolean paid) {
         if (order.getUser() != null && order.getUser().getEmail() != null) {
+            order.getItems().size();
             emailService.sendOrderConfirmation(order.getUser().getEmail(), order);
         }
         Map<String, Object> payload = new HashMap<>();
@@ -487,8 +693,78 @@ public class OrderService {
         messagingTemplate.convertAndSend("/topic/admin-notifications", payload);
     }
 
+    private void notifyPaymentReview(Order order, PaymentAttempt attempt) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", "PAYMENT_REVIEW_REQUIRED");
+        payload.put("orderId", order.getId());
+        payload.put("transactionReference", attempt.getTransactionReference());
+        payload.put("amount", attempt.getAmount());
+        payload.put("message", "Giao dịch đến sau khi đơn đã được xử lý; cần kiểm tra và hoàn tiền nếu cần");
+        payload.put("time", LocalTime.now().toString());
+        messagingTemplate.convertAndSend("/topic/admin-notifications", payload);
+    }
+
+    private void recordRemainingAmountCollected(Order order) {
+        BigDecimal finalAmount = safe(order.getFinalAmount());
+        order.setPaidAmount(finalAmount);
+        order.setRemainingAmount(BigDecimal.ZERO.setScale(2));
+        order.setPaymentStatus(PaymentStatus.PAID);
+        order.setPaymentCompletedAt(LocalDateTime.now());
+    }
+
+    private void copyProviderResult(PaymentAttempt attempt, PaymentCallbackData data) {
+        attempt.setProviderTransactionNo(data.providerTransactionNo());
+        attempt.setResponseCode(data.responseCode());
+        attempt.setTransactionStatus(data.transactionStatus());
+        attempt.setBankCode(data.bankCode());
+        attempt.setCardType(data.cardType());
+        attempt.setPayDate(data.payDate());
+    }
+
+    private void cancelOtherPendingAttempts(Long orderId, Long successfulAttemptId) {
+        paymentAttemptRepository.findByOrderIdAndStatus(orderId, PaymentAttemptStatus.PENDING)
+                .stream()
+                .filter(attempt -> !attempt.getId().equals(successfulAttemptId))
+                .forEach(attempt -> {
+                    attempt.setStatus(PaymentAttemptStatus.CANCELLED);
+                    attempt.setProcessedAt(LocalDateTime.now());
+                });
+    }
+
+    private boolean canRetryPayment(Order order, LocalDateTime now) {
+        return "VNPAY".equals(order.getPaymentMethod())
+                && USER_CANCELLABLE.contains(order.getStatus())
+                && safe(order.getPaymentAmountDue()).signum() > 0
+                && order.getReservationExpiresAt() != null
+                && order.getReservationExpiresAt().isAfter(now)
+                && safe(order.getPaidAmount()).signum() == 0;
+    }
+
+    private OrderPaymentStatus toPaymentStatus(Order order) {
+        return new OrderPaymentStatus(
+                order.getId(),
+                order.getStatus().name(),
+                paymentStatus(order).name(),
+                safe(order.getPaidAmount()),
+                safe(order.getRemainingAmount()),
+                order.getReservationExpiresAt(),
+                canRetryPayment(order, LocalDateTime.now()));
+    }
+
     private BigDecimal safe(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private PaymentStatus paymentStatus(Order order) {
+        if (order.getPaymentStatus() != null) return order.getPaymentStatus();
+        BigDecimal paid = safe(order.getPaidAmount());
+        BigDecimal total = safe(order.getFinalAmount());
+        if (total.signum() > 0 && paid.compareTo(total) >= 0) return PaymentStatus.PAID;
+        if (paid.signum() > 0) return PaymentStatus.PARTIALLY_PAID;
+        if ("VNPAY".equals(order.getPaymentMethod()) && USER_CANCELLABLE.contains(order.getStatus())) {
+            return PaymentStatus.PENDING;
+        }
+        return PaymentStatus.UNPAID;
     }
 
     private static Map<OrderStatus, Set<OrderStatus>> buildTransitions() {
@@ -506,12 +782,64 @@ public class OrderService {
         transitions.put(OrderStatus.WAREHOUSE_VN, EnumSet.of(
                 OrderStatus.READY_TO_SHIP, OrderStatus.SHIPPING_USER, OrderStatus.CANCELLED));
         transitions.put(OrderStatus.READY_TO_SHIP, EnumSet.of(OrderStatus.SHIPPING_USER, OrderStatus.CANCELLED));
-        transitions.put(OrderStatus.SHIPPING_USER, EnumSet.of(OrderStatus.COMPLETED));
+        transitions.put(OrderStatus.SHIPPING_USER, EnumSet.of(
+                OrderStatus.COMPLETED, OrderStatus.DELIVERY_REFUSED));
+        transitions.put(OrderStatus.DELIVERY_REFUSED, EnumSet.noneOf(OrderStatus.class));
         transitions.put(OrderStatus.COMPLETED, EnumSet.noneOf(OrderStatus.class));
         transitions.put(OrderStatus.CANCELLED, EnumSet.noneOf(OrderStatus.class));
         return transitions;
     }
 
-    public record PaymentPreparation(Long orderId, String transactionReference, BigDecimal amount) {
+    public record PaymentPreparation(Long orderId, BigDecimal amount, LocalDateTime reservationExpiresAt) {
+    }
+
+    public record PaymentCallbackData(
+            String transactionReference,
+            BigDecimal amount,
+            boolean successful,
+            String providerTransactionNo,
+            String responseCode,
+            String transactionStatus,
+            String bankCode,
+            String cardType,
+            LocalDateTime payDate) {
+    }
+
+    public enum PaymentCallbackOutcome {
+        PROCESSED,
+        ALREADY_PROCESSED,
+        NOT_FOUND,
+        AMOUNT_MISMATCH
+    }
+
+    public record PaymentCallbackResult(
+            PaymentCallbackOutcome outcome,
+            boolean paymentSuccessful) {
+
+        static PaymentCallbackResult processed(boolean successful) {
+            return new PaymentCallbackResult(PaymentCallbackOutcome.PROCESSED, successful);
+        }
+
+        static PaymentCallbackResult alreadyProcessed(boolean successful) {
+            return new PaymentCallbackResult(PaymentCallbackOutcome.ALREADY_PROCESSED, successful);
+        }
+
+        static PaymentCallbackResult notFound() {
+            return new PaymentCallbackResult(PaymentCallbackOutcome.NOT_FOUND, false);
+        }
+
+        static PaymentCallbackResult amountMismatch() {
+            return new PaymentCallbackResult(PaymentCallbackOutcome.AMOUNT_MISMATCH, false);
+        }
+    }
+
+    public record OrderPaymentStatus(
+            Long orderId,
+            String orderStatus,
+            String paymentStatus,
+            BigDecimal paidAmount,
+            BigDecimal remainingAmount,
+            LocalDateTime reservationExpiresAt,
+            boolean canRetry) {
     }
 }

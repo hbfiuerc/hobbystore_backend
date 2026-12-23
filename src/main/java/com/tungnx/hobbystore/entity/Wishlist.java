@@ -8,7 +8,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
-import jakarta.persistence.MapsId;
 import jakarta.persistence.Table;
 import lombok.Data;
 
@@ -29,12 +28,10 @@ public class Wishlist {
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @ManyToOne
-    @MapsId("userId") 
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
     private User user;
 
     @ManyToOne
-    @MapsId("productId") 
     @JoinColumn(name = "product_id", insertable = false, updatable = false)
     private Product product;
 

@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -21,13 +24,21 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import com.tungnx.hobbystore.dto.OrderRequest;
 import com.tungnx.hobbystore.entity.Order;
+import com.tungnx.hobbystore.entity.OrderItem;
+import com.tungnx.hobbystore.entity.PaymentAttempt;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.User;
 import com.tungnx.hobbystore.enums.ProductStatus;
+import com.tungnx.hobbystore.enums.OrderStatus;
+import com.tungnx.hobbystore.enums.PaymentAttemptStatus;
+import com.tungnx.hobbystore.enums.PaymentStatus;
 import com.tungnx.hobbystore.exception.BadRequestException;
 import com.tungnx.hobbystore.repository.CartRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
+import com.tungnx.hobbystore.repository.PaymentAttemptRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
+import com.tungnx.hobbystore.repository.UserRepository;
+import com.tungnx.hobbystore.service.OrderService.PaymentCallbackData;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
@@ -39,6 +50,8 @@ class OrderServiceTest {
     @Mock private CurrentUserService currentUserService;
     @Mock private CartRepository cartRepository;
     @Mock private SimpMessagingTemplate messagingTemplate;
+    @Mock private UserRepository userRepository;
+    @Mock private PaymentAttemptRepository paymentAttemptRepository;
 
     private OrderService orderService;
     private User user;
@@ -47,13 +60,14 @@ class OrderServiceTest {
     void setUp() {
         orderService = new OrderService(
                 productRepository, orderRepository, couponService, emailService,
-                currentUserService, cartRepository, messagingTemplate);
+                currentUserService, cartRepository, messagingTemplate, userRepository,
+                paymentAttemptRepository);
         user = new User();
         user.setId(1L);
         user.setUsername("buyer");
         user.setEmail(null);
         user.setRoles(new HashSet<>());
-        when(currentUserService.requireCurrentUser()).thenReturn(user);
+        lenient().when(currentUserService.requireCurrentUser()).thenReturn(user);
     }
 
     @Test
@@ -74,6 +88,25 @@ class OrderServiceTest {
         assertEquals(BigDecimal.ZERO, order.getDiscountAmount());
         assertEquals(new BigDecimal("250000.00"), order.getFinalAmount());
         assertEquals(3, product.getStockQuantity());
+        assertEquals(PaymentStatus.PENDING, order.getPaymentStatus());
+        org.junit.jupiter.api.Assertions.assertNotNull(order.getReservationExpiresAt());
+    }
+
+    @Test
+    void createRegularCodOrderWithoutVnpayConfiguration() {
+        Product product = product(11L, "SKU-11", "150000", 4, false);
+        when(productRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(product));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Order order = orderService.createOrder(request(11L, 2, "COD"));
+
+        assertEquals("COD", order.getPaymentMethod());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        assertEquals(PaymentStatus.UNPAID, order.getPaymentStatus());
+        assertEquals(new BigDecimal("300000.00"), order.getFinalAmount());
+        assertEquals(2, product.getStockQuantity());
+        org.junit.jupiter.api.Assertions.assertNull(order.getReservationExpiresAt());
+        verifyNoInteractions(paymentAttemptRepository);
     }
 
     @Test
@@ -86,6 +119,186 @@ class OrderServiceTest {
         assertThrows(BadRequestException.class, () -> orderService.createOrder(request));
         assertEquals(2, product.getStockQuantity());
         verifyNoInteractions(orderRepository);
+    }
+
+    @Test
+    void thirdDeliveryRefusalCreatesWarningWithoutLockingUser() {
+        Order order = shippingOrder(101L);
+        when(orderRepository.findByIdForUpdate(101L)).thenReturn(Optional.of(order));
+        when(orderRepository.saveAndFlush(order)).thenReturn(order);
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(orderRepository.countByUserIdAndStatus(user.getId(), OrderStatus.DELIVERY_REFUSED)).thenReturn(3L);
+
+        orderService.updateOrderStatus(101L, "DELIVERY_REFUSED", "Khách từ chối nhận sau 3 lần liên hệ");
+
+        assertEquals(OrderStatus.DELIVERY_REFUSED, order.getStatus());
+        assertEquals(true, user.getEnabled());
+        verify(userRepository, never()).save(any(User.class));
+        verify(messagingTemplate).convertAndSend(
+                org.mockito.ArgumentMatchers.eq("/topic/admin-notifications"),
+                any(java.util.Map.class));
+    }
+
+    @Test
+    void fourthDeliveryRefusalAutomaticallyLocksUser() {
+        Order order = shippingOrder(102L);
+        when(orderRepository.findByIdForUpdate(102L)).thenReturn(Optional.of(order));
+        when(orderRepository.saveAndFlush(order)).thenReturn(order);
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(orderRepository.countByUserIdAndStatus(user.getId(), OrderStatus.DELIVERY_REFUSED)).thenReturn(4L);
+
+        orderService.updateOrderStatus(102L, "DELIVERY_REFUSED", "Khách xác nhận không nhận hàng");
+
+        assertEquals(false, user.getEnabled());
+        assertEquals("Tự động khóa sau 4 lần không nhận hàng", user.getLockReason());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void successfulPaymentCallbackIsAppliedOnlyOnce() {
+        Order order = payableOrder(200L);
+        PaymentAttempt attempt = paymentAttempt(order, "200_ref");
+        when(paymentAttemptRepository.findByTransactionReference("200_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(paymentAttemptRepository.findByTransactionReferenceForUpdate("200_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(orderRepository.findByIdForUpdate(200L)).thenReturn(Optional.of(order));
+
+        PaymentCallbackData callback = callback("200_ref", true);
+        var first = orderService.applyVnpayResult(callback);
+        var duplicate = orderService.applyVnpayResult(callback);
+
+        assertEquals(OrderService.PaymentCallbackOutcome.PROCESSED, first.outcome());
+        assertEquals(OrderService.PaymentCallbackOutcome.ALREADY_PROCESSED, duplicate.outcome());
+        assertEquals(PaymentAttemptStatus.SUCCEEDED, attempt.getStatus());
+        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+        assertEquals(OrderStatus.CONFIRMED, order.getStatus());
+        assertEquals(new BigDecimal("100000"), order.getPaidAmount());
+        assertEquals(0, order.getRemainingAmount().compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    void failedPaymentAttemptKeepsOrderAndStockReservedForRetry() {
+        Order order = payableOrder(201L);
+        PaymentAttempt attempt = paymentAttempt(order, "201_ref");
+        when(paymentAttemptRepository.findByTransactionReference("201_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(paymentAttemptRepository.findByTransactionReferenceForUpdate("201_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(orderRepository.findByIdForUpdate(201L)).thenReturn(Optional.of(order));
+
+        orderService.applyVnpayResult(callback("201_ref", false));
+
+        assertEquals(PaymentAttemptStatus.FAILED, attempt.getStatus());
+        assertEquals(PaymentStatus.FAILED, order.getPaymentStatus());
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        verify(productRepository, never()).findByIdForUpdate(any());
+        verify(couponService, never()).release(any());
+    }
+
+    @Test
+    void expiredPaymentReleasesReservedStockAndCancelsOrder() {
+        Order order = payableOrder(202L);
+        order.setReservationExpiresAt(java.time.LocalDateTime.now().minusMinutes(1));
+        Product product = product(30L, "SKU-30", "50000", 3, false);
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setProduct(product);
+        item.setQuantity(2);
+        order.getItems().add(item);
+        PaymentAttempt attempt = paymentAttempt(order, "202_ref");
+        when(orderRepository.findByIdForUpdate(202L)).thenReturn(Optional.of(order));
+        when(productRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(product));
+        when(paymentAttemptRepository.findByOrderIdAndStatus(202L, PaymentAttemptStatus.PENDING))
+                .thenReturn(List.of(attempt), List.of());
+
+        orderService.expirePendingPayment(202L, java.time.LocalDateTime.now());
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        assertEquals(PaymentStatus.EXPIRED, order.getPaymentStatus());
+        assertEquals(PaymentAttemptStatus.EXPIRED, attempt.getStatus());
+        assertEquals(5, product.getStockQuantity());
+    }
+
+    @Test
+    void adminCannotConfirmUnpaidVnpayOrder() {
+        Order order = payableOrder(203L);
+        when(orderRepository.findByIdForUpdate(203L)).thenReturn(Optional.of(order));
+
+        assertThrows(BadRequestException.class,
+                () -> orderService.updateOrderStatus(203L, "CONFIRMED"));
+
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+    }
+
+    @Test
+    void successfulCallbackAfterCancellationRequiresRefundReview() {
+        Order order = payableOrder(204L);
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setPaymentStatus(PaymentStatus.CANCELLED);
+        PaymentAttempt attempt = paymentAttempt(order, "204_ref");
+        attempt.setStatus(PaymentAttemptStatus.CANCELLED);
+        when(paymentAttemptRepository.findByTransactionReference("204_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(paymentAttemptRepository.findByTransactionReferenceForUpdate("204_ref"))
+                .thenReturn(Optional.of(attempt));
+        when(orderRepository.findByIdForUpdate(204L)).thenReturn(Optional.of(order));
+
+        orderService.applyVnpayResult(callback("204_ref", true));
+
+        assertEquals(PaymentAttemptStatus.REQUIRES_REVIEW, attempt.getStatus());
+        assertEquals(PaymentStatus.REFUND_PENDING, order.getPaymentStatus());
+        verify(messagingTemplate).convertAndSend(
+                org.mockito.ArgumentMatchers.eq("/topic/admin-notifications"),
+                any(java.util.Map.class));
+    }
+
+    private Order shippingOrder(Long id) {
+        Order order = new Order();
+        order.setId(id);
+        order.setStatus(OrderStatus.SHIPPING_USER);
+        order.setUser(user);
+        return order;
+    }
+
+    private Order payableOrder(Long id) {
+        Order order = new Order();
+        order.setId(id);
+        order.setUser(user);
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaymentMethod("VNPAY");
+        order.setPaymentStatus(PaymentStatus.PENDING);
+        order.setFinalAmount(new BigDecimal("100000"));
+        order.setPaymentAmountDue(new BigDecimal("100000"));
+        order.setPaidAmount(BigDecimal.ZERO);
+        order.setRemainingAmount(new BigDecimal("100000"));
+        order.setReservationExpiresAt(java.time.LocalDateTime.now().plusMinutes(20));
+        return order;
+    }
+
+    private PaymentAttempt paymentAttempt(Order order, String reference) {
+        PaymentAttempt attempt = new PaymentAttempt();
+        attempt.setId(1L);
+        attempt.setOrder(order);
+        attempt.setProvider("VNPAY");
+        attempt.setTransactionReference(reference);
+        attempt.setAmount(new BigDecimal("100000"));
+        attempt.setStatus(PaymentAttemptStatus.PENDING);
+        attempt.setExpiresAt(java.time.LocalDateTime.now().plusMinutes(10));
+        return attempt;
+    }
+
+    private PaymentCallbackData callback(String reference, boolean successful) {
+        return new PaymentCallbackData(
+                reference,
+                new BigDecimal("100000"),
+                successful,
+                "gateway-123",
+                successful ? "00" : "24",
+                successful ? "00" : "02",
+                "NCB",
+                "ATM",
+                java.time.LocalDateTime.now());
     }
 
     private OrderRequest request(Long productId, int quantity, String method) {

@@ -1,5 +1,6 @@
 package com.tungnx.hobbystore.controller;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -14,13 +15,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.tungnx.hobbystore.dto.AdminUserDTO;
 import com.tungnx.hobbystore.entity.Role;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.enums.OrderStatus;
 import com.tungnx.hobbystore.exception.BadRequestException;
 import com.tungnx.hobbystore.exception.NotFoundException;
 import com.tungnx.hobbystore.repository.RoleRepository;
+import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
 
 import lombok.Data;
@@ -38,9 +43,15 @@ public class AdminUserController {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private OrderRepository orderRepository;
+
     @GetMapping
-    public ResponseEntity<?> getAllUsers() {
-        List<User> users = userRepository.findAll();
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<?> getAllUsers(@RequestParam(defaultValue = "") String keyword) {
+        List<AdminUserDTO> users = userRepository.searchForAdmin(keyword.trim()).stream()
+                .map(this::toAdminUserDto)
+                .toList();
         return ResponseEntity.ok(users);
     }
 
@@ -95,11 +106,39 @@ public class AdminUserController {
             return ResponseEntity.badRequest().body("Không thể khóa tài khoản Admin hệ thống!");
         }
 
-        user.setEnabled(!user.getEnabled());
+        boolean enabled = !Boolean.TRUE.equals(user.getEnabled());
+        user.setEnabled(enabled);
+        user.setLockReason(enabled ? null : "Khóa thủ công bởi quản trị viên");
+        user.setLockedAt(enabled ? null : LocalDateTime.now());
         userRepository.save(user);
         
         String message = user.getEnabled() ? "Đã mở khóa tài khoản" : "Đã khóa tài khoản";
         return ResponseEntity.ok(message);
+    }
+
+    private AdminUserDTO toAdminUserDto(User user) {
+        long refusalCount = orderRepository.countByUserIdAndStatus(user.getId(), OrderStatus.DELIVERY_REFUSED);
+        String riskLevel;
+        if (!Boolean.TRUE.equals(user.getEnabled())) {
+            riskLevel = refusalCount >= 4 ? "AUTO_LOCKED" : "LOCKED";
+        } else if (refusalCount >= 3) {
+            riskLevel = "WARNING";
+        } else {
+            riskLevel = "NORMAL";
+        }
+        return new AdminUserDTO(
+                user.getId(),
+                user.getUsername(),
+                user.getFullName(),
+                user.getEmail(),
+                user.getPhone_number(),
+                user.getEnabled(),
+                user.getAvatarUrl(),
+                user.getRoles().stream().map(Role::getName).sorted().toList(),
+                refusalCount,
+                riskLevel,
+                user.getLockReason(),
+                user.getLockedAt());
     }
 }
 
