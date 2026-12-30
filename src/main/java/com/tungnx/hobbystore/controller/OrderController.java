@@ -50,15 +50,16 @@ public class OrderController {
     @GetMapping("/my-orders")
     public ResponseEntity<?> getMyOrders(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size) {
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(required = false) String lang) {
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 100);
-        return ResponseEntity.ok(orderService.getMyOrders(PageRequest.of(safePage, safeSize)));
+        return ResponseEntity.ok(orderService.getMyOrders(PageRequest.of(safePage, safeSize), lang));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getOrderDetail(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.getOrderDetail(id));
+    public ResponseEntity<?> getOrderDetail(@PathVariable Long id, @RequestParam(required = false) String lang) {
+        return ResponseEntity.ok(orderService.getOrderDetail(id, lang));
     }
 
     @GetMapping("/{id}/export-invoice")

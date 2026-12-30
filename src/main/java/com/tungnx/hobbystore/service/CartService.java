@@ -13,6 +13,7 @@ import com.tungnx.hobbystore.dto.CartItemResponse.ProductResponse;
 import com.tungnx.hobbystore.entity.Cart;
 import com.tungnx.hobbystore.entity.CartItem;
 import com.tungnx.hobbystore.entity.Product;
+import com.tungnx.hobbystore.entity.ProductTranslation;
 import com.tungnx.hobbystore.entity.User;
 import com.tungnx.hobbystore.exception.BadRequestException;
 import com.tungnx.hobbystore.exception.NotFoundException;
@@ -46,9 +47,9 @@ public class CartService {
     }
 
     @Transactional(readOnly = true)
-    public List<CartItemResponse> getCartItems(Long userId) {
+    public List<CartItemResponse> getCartItems(Long userId, String language) {
         return cartRepository.findByUserId(userId)
-                .map(cart -> cart.getCartItems().stream().map(this::toResponse).toList())
+                .map(cart -> cart.getCartItems().stream().map(item -> toResponse(item, language)).toList())
                 .orElse(List.of());
     }
 
@@ -103,15 +104,12 @@ public class CartService {
         return cartRepository.save(cart);
     }
 
-    private CartItemResponse toResponse(CartItem item) {
+    private CartItemResponse toResponse(CartItem item, String language) {
         Product product = item.getProduct();
-        String name = product.getTranslations().stream()
-                .filter(translation -> "vi".equalsIgnoreCase(translation.getId().getLanguageCode()))
-                .map(translation -> translation.getName())
-                .findFirst()
+        String name = nameInLanguage(product, language)
+                .or(() -> nameInLanguage(product, "vi"))
                 .orElseGet(() -> product.getTranslations().isEmpty()
-                        ? product.getSku()
-                        : product.getTranslations().get(0).getName());
+                        ? product.getSku() : product.getTranslations().get(0).getName());
         List<ImageResponse> images = product.getImages().stream()
                 .map(image -> new ImageResponse(
                         image.getImageUrl(), image.getIsThumbnail(), image.getDisplayOrder()))
@@ -121,5 +119,13 @@ public class CartService {
                 product.getStatus() == null ? null : product.getStatus().name(),
                 product.getIsPreorder(), product.getDepositAmount(), images);
         return new CartItemResponse(item.getId(), item.getQuantity(), productResponse);
+    }
+
+    private Optional<String> nameInLanguage(Product product, String language) {
+        return product.getTranslations().stream()
+                .filter(translation -> translation.getId().getLanguageCode().equalsIgnoreCase(language))
+                .map(ProductTranslation::getName)
+                .filter(name -> !name.isBlank())
+                .findFirst();
     }
 }

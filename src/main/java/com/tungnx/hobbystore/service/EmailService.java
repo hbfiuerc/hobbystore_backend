@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.service;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
@@ -141,7 +142,6 @@ public class EmailService {
         mailSender.send(message);
     }
 
-    @Async
     public void sendCartReminder(String toEmail, String fullName) {
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -187,10 +187,9 @@ public class EmailService {
 
             helper.setText(html.toString(), true);
             mailSender.send(message);
-            System.out.println("Email nhắc nhở giỏ hàng đã gửi tới: " + toEmail);
 
         } catch (MessagingException e) {
-            System.err.println("Lỗi khi tạo Email nhắc nhở: " + e.getMessage());
+            throw new MailPreparationException("Không thể tạo email nhắc giỏ hàng", e);
         }
     }
 }

@@ -10,8 +10,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import com.tungnx.hobbystore.config.VnPaySettings;
 import com.tungnx.hobbystore.dto.AdminOrderSummaryDTO;
 import com.tungnx.hobbystore.dto.OrderDetailDTO;
 import com.tungnx.hobbystore.dto.OrderHistoryDTO;
@@ -43,6 +48,8 @@ import com.tungnx.hobbystore.repository.CartRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.PaymentAttemptRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
+import com.tungnx.hobbystore.repository.ProductTranslationRepository;
+import com.tungnx.hobbystore.repository.ProductTranslationRepository.LocalizedName;
 import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.service.CouponService.CouponApplication;
 
@@ -64,6 +71,8 @@ public class OrderService {
     private final SimpMessagingTemplate messagingTemplate;
     private final UserRepository userRepository;
     private final PaymentAttemptRepository paymentAttemptRepository;
+    private final VnPaySettings vnPaySettings;
+    private final ProductTranslationRepository productTranslationRepository;
 
     public OrderService(
             ProductRepository productRepository,
@@ -74,7 +83,9 @@ public class OrderService {
             CartRepository cartRepository,
             SimpMessagingTemplate messagingTemplate,
             UserRepository userRepository,
-            PaymentAttemptRepository paymentAttemptRepository) {
+            PaymentAttemptRepository paymentAttemptRepository,
+            VnPaySettings vnPaySettings,
+            ProductTranslationRepository productTranslationRepository) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.couponService = couponService;
@@ -84,12 +95,18 @@ public class OrderService {
         this.messagingTemplate = messagingTemplate;
         this.userRepository = userRepository;
         this.paymentAttemptRepository = paymentAttemptRepository;
+        this.vnPaySettings = vnPaySettings;
+        this.productTranslationRepository = productTranslationRepository;
     }
 
     @Transactional
     public Order createOrder(OrderRequest request) {
         User currentUser = currentUserService.requireCurrentUser();
         String paymentMethod = normalizePaymentMethod(request.getPaymentMethod());
+        boolean vnpay = "VNPAY".equals(paymentMethod);
+        if (vnpay) {
+            vnPaySettings.requireConfigured();
+        }
         Cart cart = null;
         Map<Long, Integer> requestedQuantities = new TreeMap<>();
 
@@ -146,7 +163,7 @@ public class OrderService {
         }
 
         boolean depositPayment = containsPreorder && "DEPOSIT".equalsIgnoreCase(request.getPaymentOption());
-        if (containsPreorder && !"VNPAY".equals(paymentMethod)) {
+        if (containsPreorder && !vnpay) {
             throw new BadRequestException("Đơn có sản phẩm pre-order phải thanh toán qua VNPay");
         }
 
@@ -164,6 +181,10 @@ public class OrderService {
                 .min(finalAmount)
                 .setScale(2, RoundingMode.HALF_UP);
 
+        if (vnpay && paymentAmountDue.signum() > 0) {
+            VnPaySettings.toGatewayAmount(paymentAmountDue);
+        }
+
         order.setTotalAmount(totalAmount.setScale(2, RoundingMode.HALF_UP));
         order.setDiscountAmount(discount);
         order.setFinalAmount(finalAmount);
@@ -171,7 +192,7 @@ public class OrderService {
         order.setPaidAmount(BigDecimal.ZERO.setScale(2));
         order.setRemainingAmount(finalAmount);
         order.setStatus(depositPayment ? OrderStatus.PENDING_DEPOSIT : OrderStatus.PENDING);
-        if ("VNPAY".equals(paymentMethod) && paymentAmountDue.signum() > 0) {
+        if (vnpay && paymentAmountDue.signum() > 0) {
             order.setPaymentStatus(PaymentStatus.PENDING);
             order.setReservationExpiresAt(LocalDateTime.now().plusMinutes(ONLINE_PAYMENT_RESERVATION_MINUTES));
         } else {
@@ -206,23 +227,25 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public Page<OrderHistoryDTO> getMyOrders(Pageable pageable) {
+    public Page<OrderHistoryDTO> getMyOrders(Pageable pageable, String language) {
         User user = currentUserService.requireCurrentUser();
-        return orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId(), pageable)
-                .map(this::toHistoryDto);
+        Page<Order> orders = orderRepository.findByUserIdOrderByCreatedAtDesc(user.getId(), pageable);
+        Function<OrderItem, String> displayName = orderItemNames(language,
+                orders.stream().flatMap(order -> order.getItems().stream().limit(1)));
+        return orders.map(order -> toHistoryDto(order, displayName));
     }
 
     @Transactional(readOnly = true)
-    public OrderDetailDTO getOrderDetail(Long orderId) {
+    public OrderDetailDTO getOrderDetail(Long orderId, String language) {
         User currentUser = currentUserService.requireCurrentUser();
         Order order = getOrder(orderId);
         requireOwnerOrStaff(order, currentUser);
-        return toDetailDto(order);
+        return toDetailDto(order, orderItemNames(language, order.getItems().stream()));
     }
 
     @Transactional(readOnly = true)
     public OrderDetailDTO getAdminOrderDetail(Long orderId) {
-        return toDetailDto(getOrder(orderId));
+        return toDetailDto(getOrder(orderId), OrderItem::getProductNameSnapshot);
     }
 
     @Transactional(readOnly = true)
@@ -586,7 +609,30 @@ public class OrderService {
         }
     }
 
-    private OrderHistoryDTO toHistoryDto(Order order) {
+    private Function<OrderItem, String> orderItemNames(String language, Stream<OrderItem> items) {
+        if (!"vi".equals(language) && !"ja".equals(language)) {
+            return OrderItem::getProductNameSnapshot;
+        }
+
+        Set<Long> productIds = items.map(this::orderItemProductId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, String> names = new HashMap<>();
+        if (!productIds.isEmpty()) {
+            for (LocalizedName translation : productTranslationRepository.findNames(productIds, language)) {
+                if (StringUtils.hasText(translation.getName())) {
+                    names.put(translation.getProductId(), translation.getName().strip());
+                }
+            }
+        }
+        return item -> names.get(orderItemProductId(item));
+    }
+
+    private Long orderItemProductId(OrderItem item) {
+        return item.getProduct() == null ? null : item.getProduct().getId();
+    }
+
+    private OrderHistoryDTO toHistoryDto(Order order, Function<OrderItem, String> displayName) {
         OrderHistoryDTO dto = new OrderHistoryDTO();
         dto.setId(order.getId());
         dto.setCreatedAt(order.getCreatedAt());
@@ -596,13 +642,13 @@ public class OrderService {
         dto.setTotalItems(order.getItems().stream().mapToInt(OrderItem::getQuantity).sum());
         if (!order.getItems().isEmpty()) {
             OrderItem first = order.getItems().get(0);
-            dto.setFirstProductName(first.getProductNameSnapshot());
+            dto.setFirstProductName(displayName.apply(first));
             dto.setFirstProductImage(productImage(first.getProduct()));
         }
         return dto;
     }
 
-    private OrderDetailDTO toDetailDto(Order order) {
+    private OrderDetailDTO toDetailDto(Order order, Function<OrderItem, String> displayName) {
         OrderDetailDTO dto = new OrderDetailDTO();
         dto.setId(order.getId());
         dto.setCreatedAt(order.getCreatedAt());
@@ -626,8 +672,8 @@ public class OrderService {
         dto.setDiscountAmount(order.getDiscountAmount());
         dto.setItems(order.getItems().stream().map(item -> {
             OrderDetailDTO.OrderItemDetailDTO itemDto = new OrderDetailDTO.OrderItemDetailDTO();
-            itemDto.setProductId(item.getProduct() == null ? null : item.getProduct().getId());
-            itemDto.setProductName(item.getProductNameSnapshot());
+            itemDto.setProductId(orderItemProductId(item));
+            itemDto.setProductName(displayName.apply(item));
             itemDto.setProductImage(productImage(item.getProduct()));
             itemDto.setQuantity(item.getQuantity());
             itemDto.setPrice(item.getPriceAtPurchase());

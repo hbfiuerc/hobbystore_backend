@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.tungnx.hobbystore.config.VnPaySettings;
 import com.tungnx.hobbystore.entity.PaymentAttempt;
 import com.tungnx.hobbystore.enums.PaymentAttemptStatus;
 import com.tungnx.hobbystore.exception.BadRequestException;
@@ -46,8 +47,7 @@ public class VnPayService {
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final long PAYMENT_URL_MINUTES = 15;
 
-    private final String terminalCode;
-    private final String hashSecret;
+    private final VnPaySettings settings;
     private final String paymentUrl;
     private final String returnUrl;
     private final OrderService orderService;
@@ -55,15 +55,13 @@ public class VnPayService {
     private final PaymentAttemptRepository paymentAttemptRepository;
 
     public VnPayService(
-            @Value("${vnpay.tmnCode}") String terminalCode,
-            @Value("${vnpay.hashSecret}") String hashSecret,
+            VnPaySettings settings,
             @Value("${vnpay.url}") String paymentUrl,
             @Value("${vnpay.returnUrl}") String returnUrl,
             OrderService orderService,
             OrderRepository orderRepository,
             PaymentAttemptRepository paymentAttemptRepository) {
-        this.terminalCode = terminalCode;
-        this.hashSecret = hashSecret;
+        this.settings = settings;
         this.paymentUrl = paymentUrl;
         this.returnUrl = returnUrl;
         this.orderService = orderService;
@@ -71,11 +69,16 @@ public class VnPayService {
         this.paymentAttemptRepository = paymentAttemptRepository;
     }
 
+    public boolean isConfigured() {
+        return settings.isConfigured();
+    }
+
     @Transactional
     public PaymentSession createPaymentSession(Long orderId, String orderInfo, String clientIp) {
-        requireConfigured();
+        settings.requireConfigured();
         PaymentPreparation preparation = orderService.prepareVnpayPayment(orderId);
-        LocalDateTime now = LocalDateTime.now(VIETNAM_ZONE);
+        long gatewayAmount = VnPaySettings.toGatewayAmount(preparation.amount());
+        LocalDateTime now = LocalDateTime.now();
 
         PaymentAttempt activeAttempt = paymentAttemptRepository
                 .findFirstByOrderIdAndStatusAndExpiresAtAfterOrderByCreatedAtDesc(
@@ -102,10 +105,10 @@ public class VnPayService {
         attempt.setExpiresAt(expiresAt);
 
         Map<String, String> parameters = paymentParameters(
-                preparation, transactionReference, orderInfo, clientIp, now, expiresAt);
+                orderId, gatewayAmount, transactionReference, orderInfo, clientIp, now, expiresAt);
         String hashData = buildCanonicalQuery(parameters);
         String generatedUrl = paymentUrl + "?" + hashData + "&vnp_SecureHash="
-                + hmacSha512(hashSecret, hashData);
+                + hmacSha512(settings.hashSecret(), hashData);
         attempt.setPaymentUrl(generatedUrl);
         paymentAttemptRepository.save(attempt);
         return toSession(attempt);
@@ -128,7 +131,7 @@ public class VnPayService {
                         ? "PENDING"
                         : attempt.getOrder().getPaymentStatus().name(),
                 callback.successful(),
-                gatewayMessage(callback.responseCode()));
+                gatewayMessage(callback.responseCode(), callback.successful()));
     }
 
     public IpnResponse processIpn(HttpServletRequest request) {
@@ -157,7 +160,7 @@ public class VnPayService {
     }
 
     private VerifiedCallback verifyCallback(HttpServletRequest request) {
-        requireConfigured();
+        settings.requireConfigured();
         Map<String, String> parameters = extractVnpayParameters(request);
         String receivedHash = parameters.remove("vnp_SecureHash");
         parameters.remove("vnp_SecureHashType");
@@ -165,11 +168,11 @@ public class VnPayService {
         if (!StringUtils.hasText(receivedHash)) {
             throw new VnPayValidationException("97", "Invalid checksum");
         }
-        String calculatedHash = hmacSha512(hashSecret, buildCanonicalQuery(parameters));
+        String calculatedHash = hmacSha512(settings.hashSecret(), buildCanonicalQuery(parameters));
         if (!constantTimeEquals(receivedHash.toLowerCase(), calculatedHash.toLowerCase())) {
             throw new VnPayValidationException("97", "Invalid checksum");
         }
-        if (!terminalCode.equals(parameters.get("vnp_TmnCode"))) {
+        if (!settings.terminalCode().equals(parameters.get("vnp_TmnCode"))) {
             throw new VnPayValidationException("99", "Invalid merchant");
         }
 
@@ -180,6 +183,9 @@ public class VnPayService {
         BigDecimal amount = fromVnpayAmount(parameters.get("vnp_Amount"));
         String responseCode = parameters.get("vnp_ResponseCode");
         String transactionStatus = parameters.get("vnp_TransactionStatus");
+        if (!StringUtils.hasText(responseCode) || !StringUtils.hasText(transactionStatus)) {
+            throw new VnPayValidationException("99", "Missing transaction result");
+        }
         boolean successful = "00".equals(responseCode) && "00".equals(transactionStatus);
         return new VerifiedCallback(
                 transactionReference,
@@ -194,7 +200,8 @@ public class VnPayService {
     }
 
     private Map<String, String> paymentParameters(
-            PaymentPreparation preparation,
+            Long orderId,
+            long gatewayAmount,
             String transactionReference,
             String orderInfo,
             String clientIp,
@@ -203,19 +210,19 @@ public class VnPayService {
         Map<String, String> parameters = new HashMap<>();
         parameters.put("vnp_Version", "2.1.0");
         parameters.put("vnp_Command", "pay");
-        parameters.put("vnp_TmnCode", terminalCode);
-        parameters.put("vnp_Amount", Long.toString(toVnpayAmount(preparation.amount())));
+        parameters.put("vnp_TmnCode", settings.terminalCode());
+        parameters.put("vnp_Amount", Long.toString(gatewayAmount));
         parameters.put("vnp_CurrCode", "VND");
         parameters.put("vnp_TxnRef", transactionReference);
         parameters.put("vnp_OrderInfo", StringUtils.hasText(orderInfo)
                 ? orderInfo.trim()
-                : "Thanh toan don hang " + preparation.orderId());
+                : "Thanh toan don hang " + orderId);
         parameters.put("vnp_OrderType", "other");
         parameters.put("vnp_Locale", "vn");
         parameters.put("vnp_ReturnUrl", returnUrl);
         parameters.put("vnp_IpAddr", normalizeIp(clientIp));
-        parameters.put("vnp_CreateDate", now.format(VNPAY_DATE_FORMAT));
-        parameters.put("vnp_ExpireDate", expiresAt.format(VNPAY_DATE_FORMAT));
+        parameters.put("vnp_CreateDate", formatGatewayDate(now));
+        parameters.put("vnp_ExpireDate", formatGatewayDate(expiresAt));
         return parameters;
     }
 
@@ -265,17 +272,9 @@ public class VnPayService {
                 right.getBytes(StandardCharsets.US_ASCII));
     }
 
-    private long toVnpayAmount(BigDecimal amount) {
-        if (amount == null || amount.signum() <= 0) {
-            throw new BadRequestException("Số tiền thanh toán không hợp lệ");
-        }
-        try {
-            return amount.setScale(0, RoundingMode.UNNECESSARY)
-                    .multiply(new BigDecimal("100"))
-                    .longValueExact();
-        } catch (ArithmeticException ex) {
-            throw new BadRequestException("Số tiền thanh toán không hợp lệ");
-        }
+    private String formatGatewayDate(LocalDateTime time) {
+        return time.atZone(ZoneId.systemDefault()).withZoneSameInstant(VIETNAM_ZONE)
+                .format(VNPAY_DATE_FORMAT);
     }
 
     private BigDecimal fromVnpayAmount(String rawAmount) {
@@ -313,8 +312,9 @@ public class VnPayService {
         return (comma >= 0 ? clientIp.substring(0, comma) : clientIp).trim();
     }
 
-    private String gatewayMessage(String responseCode) {
-        if ("00".equals(responseCode)) return "VNPay đã ghi nhận giao dịch thành công";
+    private String gatewayMessage(String responseCode, boolean successful) {
+        if (successful) return "VNPay đã ghi nhận giao dịch thành công";
+        if ("00".equals(responseCode)) return "VNPay chưa xác nhận giao dịch thành công";
         if ("24".equals(responseCode)) return "Bạn đã hủy giao dịch";
         if ("11".equals(responseCode)) return "Giao dịch đã hết thời gian thanh toán";
         if ("51".equals(responseCode)) return "Tài khoản không đủ số dư";
@@ -328,12 +328,6 @@ public class VnPayService {
                 attempt.getPaymentUrl(),
                 attempt.getAmount(),
                 attempt.getExpiresAt());
-    }
-
-    private void requireConfigured() {
-        if (!StringUtils.hasText(terminalCode) || !StringUtils.hasText(hashSecret)) {
-            throw new IllegalStateException("VNPAY_TMN_CODE và VNPAY_HASH_SECRET chưa được cấu hình");
-        }
     }
 
     public record PaymentSession(

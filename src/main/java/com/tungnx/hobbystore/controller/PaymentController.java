@@ -1,5 +1,7 @@
 package com.tungnx.hobbystore.controller;
 
+import java.util.Map;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,11 @@ public class PaymentController {
 
     public PaymentController(VnPayService vnPayService) {
         this.vnPayService = vnPayService;
+    }
+
+    @GetMapping("/vnpay/availability")
+    public Map<String, Boolean> getVnpayAvailability() {
+        return Map.of("configured", vnPayService.isConfigured());
     }
 
     @PostMapping("/vnpay/create")

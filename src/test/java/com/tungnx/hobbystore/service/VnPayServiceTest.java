@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import com.tungnx.hobbystore.config.VnPaySettings;
 import com.tungnx.hobbystore.entity.Order;
 import com.tungnx.hobbystore.entity.PaymentAttempt;
 import com.tungnx.hobbystore.enums.OrderStatus;
@@ -56,7 +57,7 @@ class VnPayServiceTest {
     @BeforeEach
     void setUp() {
         vnPayService = new VnPayService(
-                "TEST", SECRET, "https://sandbox.example/pay", "http://localhost/payment-result",
+                new VnPaySettings("TEST", SECRET), "https://sandbox.example/pay", "http://localhost/payment-result",
                 orderService, orderRepository, paymentAttemptRepository);
         order = new Order();
         order.setId(7L);

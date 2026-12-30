@@ -21,8 +21,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.http.HttpStatus;
 
+import com.tungnx.hobbystore.config.VnPaySettings;
 import com.tungnx.hobbystore.dto.OrderRequest;
+import com.tungnx.hobbystore.entity.Coupon;
 import com.tungnx.hobbystore.entity.Order;
 import com.tungnx.hobbystore.entity.OrderItem;
 import com.tungnx.hobbystore.entity.PaymentAttempt;
@@ -33,10 +36,12 @@ import com.tungnx.hobbystore.enums.OrderStatus;
 import com.tungnx.hobbystore.enums.PaymentAttemptStatus;
 import com.tungnx.hobbystore.enums.PaymentStatus;
 import com.tungnx.hobbystore.exception.BadRequestException;
+import com.tungnx.hobbystore.exception.BusinessException;
 import com.tungnx.hobbystore.repository.CartRepository;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.repository.PaymentAttemptRepository;
 import com.tungnx.hobbystore.repository.ProductRepository;
+import com.tungnx.hobbystore.repository.ProductTranslationRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.service.OrderService.PaymentCallbackData;
 
@@ -52,22 +57,27 @@ class OrderServiceTest {
     @Mock private SimpMessagingTemplate messagingTemplate;
     @Mock private UserRepository userRepository;
     @Mock private PaymentAttemptRepository paymentAttemptRepository;
+    @Mock private ProductTranslationRepository productTranslationRepository;
 
     private OrderService orderService;
     private User user;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(
-                productRepository, orderRepository, couponService, emailService,
-                currentUserService, cartRepository, messagingTemplate, userRepository,
-                paymentAttemptRepository);
+        orderService = createOrderService(new VnPaySettings("TEST", "test-secret"));
         user = new User();
         user.setId(1L);
         user.setUsername("buyer");
         user.setEmail(null);
         user.setRoles(new HashSet<>());
         lenient().when(currentUserService.requireCurrentUser()).thenReturn(user);
+    }
+
+    private OrderService createOrderService(VnPaySettings settings) {
+        return new OrderService(
+                productRepository, orderRepository, couponService, emailService,
+                currentUserService, cartRepository, messagingTemplate, userRepository,
+                paymentAttemptRepository, settings, productTranslationRepository);
     }
 
     @Test
@@ -94,6 +104,7 @@ class OrderServiceTest {
 
     @Test
     void createRegularCodOrderWithoutVnpayConfiguration() {
+        orderService = createOrderService(new VnPaySettings("", ""));
         Product product = product(11L, "SKU-11", "150000", 4, false);
         when(productRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(product));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -106,6 +117,50 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("300000.00"), order.getFinalAmount());
         assertEquals(2, product.getStockQuantity());
         org.junit.jupiter.api.Assertions.assertNull(order.getReservationExpiresAt());
+        verifyNoInteractions(paymentAttemptRepository);
+    }
+
+    @Test
+    void unavailableVnpayRejectsOrderBeforeChangingCartOrStock() {
+        orderService = createOrderService(new VnPaySettings("TEST", ""));
+
+        BusinessException failure = assertThrows(BusinessException.class,
+                () -> orderService.createOrder(request(11L, 1, "VNPAY")));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, failure.getStatus());
+        verifyNoInteractions(orderRepository, cartRepository, productRepository,
+                couponService, paymentAttemptRepository);
+    }
+
+    @Test
+    void amountBelowVnpayMinimumLeavesStockAndOrderUnchanged() {
+        Product product = product(11L, "SKU-11", "4999", 4, false);
+        when(productRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(product));
+
+        assertThrows(BadRequestException.class,
+                () -> orderService.createOrder(request(11L, 1, "VNPAY")));
+
+        assertEquals(4, product.getStockQuantity());
+        verifyNoInteractions(orderRepository, paymentAttemptRepository);
+    }
+
+    @Test
+    void fullyDiscountedVnpayOrderIsConfirmedWithoutPaymentAttempt() {
+        Product product = product(11L, "SKU-11", "150000", 4, false);
+        when(productRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(product));
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        Coupon coupon = new Coupon();
+        coupon.setCode("FULL");
+        when(couponService.consume("FULL", new BigDecimal("150000")))
+                .thenReturn(new CouponService.CouponApplication(coupon, new BigDecimal("150000")));
+        OrderRequest request = request(11L, 1, "VNPAY");
+        request.setCouponCode("FULL");
+
+        Order order = orderService.createOrder(request);
+
+        assertEquals(new BigDecimal("0.00"), order.getPaymentAmountDue());
+        assertEquals(PaymentStatus.PAID, order.getPaymentStatus());
+        assertEquals(OrderStatus.CONFIRMED, order.getStatus());
         verifyNoInteractions(paymentAttemptRepository);
     }
 
