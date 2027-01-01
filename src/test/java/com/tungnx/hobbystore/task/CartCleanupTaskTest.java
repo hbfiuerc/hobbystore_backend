@@ -24,6 +24,7 @@ import com.tungnx.hobbystore.entity.Cart;
 import com.tungnx.hobbystore.entity.CartItem;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.service.EmailDelivery;
 import com.tungnx.hobbystore.service.EmailService;
 
 import jakarta.mail.Session;
@@ -32,7 +33,7 @@ import jakarta.persistence.EntityManager;
 
 @DataJpaTest(showSql = false)
 @ActiveProfiles("test")
-@Import({CartCleanupTask.class, EmailService.class})
+@Import({CartCleanupTask.class, EmailService.class, EmailDelivery.class})
 class CartCleanupTaskTest {
 
     @Autowired private CartCleanupTask task;

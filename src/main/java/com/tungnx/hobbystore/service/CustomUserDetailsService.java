@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,36 +17,34 @@ import com.tungnx.hobbystore.repository.UserRepository;
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+
+    public CustomUserDetailsService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     @Override
-    public UserDetails loadUserByUsername(String loginIdentifier) throws UsernameNotFoundException {
-        
-        Optional<User> userOptional;
+    public UserDetails loadUserByUsername(String username) {
+        return toUserDetails(userRepository.findByUsername(username));
+    }
 
-        
-        if (loginIdentifier != null && loginIdentifier.contains("@")) {
-            userOptional = userRepository.findByEmail(loginIdentifier);
-        } else {
-            userOptional = userRepository.findByUsername(loginIdentifier);
+    public UserDetails loadUserForPasswordLogin(String identifier) {
+        if (identifier.contains("@")) {
+            return toUserDetails(userRepository.findByEmailIgnoreCase(identifier)
+                    .or(() -> userRepository.findByUsername(identifier)));
         }
 
-        User user = userOptional.orElseThrow(() -> 
-                new UsernameNotFoundException("Không tìm thấy người dùng với thông tin: " + loginIdentifier));
+        return loadUserByUsername(identifier);
+    }
+
+    private UserDetails toUserDetails(Optional<User> match) {
+        User user = match.orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy tài khoản"));
 
         Set<GrantedAuthority> authorities = user.getRoles().stream()
                 .map(role -> new SimpleGrantedAuthority(role.getName()))
                 .collect(Collectors.toSet());
 
         return new org.springframework.security.core.userdetails.User(
-            user.getUsername(), 
-            user.getPassword(),
-            user.getEnabled(),       
-            true,                   
-            true,                   
-            true,                  
-            authorities            
-    );
+                user.getUsername(), user.getPassword(), user.getEnabled(), true, true, true, authorities);
     }
 }

@@ -13,6 +13,7 @@ import com.tungnx.hobbystore.enums.OrderStatus;
 import com.tungnx.hobbystore.enums.PaymentStatus;
 import com.tungnx.hobbystore.repository.OrderRepository;
 import com.tungnx.hobbystore.service.OrderService;
+import com.tungnx.hobbystore.service.VnPayReconciliationService;
 
 @Component
 public class PaymentExpirationTask {
@@ -25,10 +26,13 @@ public class PaymentExpirationTask {
 
     private final OrderRepository orderRepository;
     private final OrderService orderService;
+    private final VnPayReconciliationService reconciliation;
 
-    public PaymentExpirationTask(OrderRepository orderRepository, OrderService orderService) {
+    public PaymentExpirationTask(
+            OrderRepository orderRepository, OrderService orderService, VnPayReconciliationService reconciliation) {
         this.orderRepository = orderRepository;
         this.orderService = orderService;
+        this.reconciliation = reconciliation;
     }
 
     @Scheduled(cron = "${app.payment.expiration-cron:0 * * * * ?}")
@@ -38,6 +42,7 @@ public class PaymentExpirationTask {
                 now, AWAITING_PAYMENT, EXPIRABLE_PAYMENT_STATUSES);
         for (Long orderId : orderIds) {
             try {
+                reconciliation.reconcile(orderId);
                 orderService.expirePendingPayment(orderId, now);
             } catch (RuntimeException ex) {
                 log.error("Unable to expire payment reservation for order {}", orderId, ex);

@@ -1,6 +1,7 @@
 package com.tungnx.hobbystore.repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -12,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.tungnx.hobbystore.dto.stats.MonthlyRevenue;
 import com.tungnx.hobbystore.dto.stats.OrderStatusStat;
+import com.tungnx.hobbystore.dto.AdminPaymentReviewDTO;
 import com.tungnx.hobbystore.entity.Order;
 import com.tungnx.hobbystore.enums.OrderStatus;
 import com.tungnx.hobbystore.enums.PaymentStatus;
@@ -65,6 +67,29 @@ public interface OrderRepository extends JpaRepository<Order, Long>{
     Page<Order> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
     long countByUserIdAndStatus(Long userId, OrderStatus status);
+
+    @Query("""
+            SELECT new com.tungnx.hobbystore.dto.AdminPaymentReviewDTO(
+                o.id, u.username, o.createdAt, o.status, o.paymentStatus, o.paymentAmountDue, o.paidAmount)
+            FROM Order o LEFT JOIN o.user u
+            WHERE o.paymentMethod = 'VNPAY'
+              AND (o.paymentStatus = 'REFUND_PENDING'
+                   OR (o.status IN ('PENDING', 'PENDING_DEPOSIT') AND o.paymentStatus = 'PENDING'
+                       AND EXISTS (SELECT 1 FROM PaymentAttempt p WHERE p.order = o
+                                   AND p.provider = 'VNPAY' AND p.status = 'PENDING'
+                                   AND p.createdAt <= :cutoff)))
+              AND (o.id = :orderId OR (:orderOnly = false AND
+                   (:keyword = '' OR LOWER(u.username) LIKE CONCAT('%', :keyword, '%') ESCAPE '!'
+                    OR EXISTS (SELECT 1 FROM PaymentAttempt p WHERE p.order = o
+                               AND LOWER(p.transactionReference) LIKE CONCAT('%', :keyword, '%') ESCAPE '!'))))
+            ORDER BY CASE WHEN o.paymentStatus = 'REFUND_PENDING' THEN 0 ELSE 1 END, o.createdAt, o.id
+            """)
+    Page<AdminPaymentReviewDTO> findPaymentsForReview(
+            @Param("cutoff") LocalDateTime cutoff,
+            @Param("keyword") String keyword,
+            @Param("orderId") long orderId,
+            @Param("orderOnly") boolean orderOnly,
+            Pageable pageable);
 
     @Query("SELECT o.id FROM Order o WHERE o.paymentMethod = 'VNPAY' " +
            "AND o.status IN :orderStatuses " +

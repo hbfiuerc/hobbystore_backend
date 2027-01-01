@@ -1,6 +1,8 @@
 package com.tungnx.hobbystore.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,10 +36,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tungnx.hobbystore.config.VnPaySettings;
 import com.tungnx.hobbystore.entity.Product;
 import com.tungnx.hobbystore.entity.User;
+import com.tungnx.hobbystore.enums.ProductStatus;
 import com.tungnx.hobbystore.repository.ProductRepository;
 import com.tungnx.hobbystore.repository.UserRepository;
 import com.tungnx.hobbystore.security.JwtTokenProvider;
 import com.tungnx.hobbystore.service.EmailService;
+import com.tungnx.hobbystore.service.OrderService.PaymentCallbackData;
+import com.tungnx.hobbystore.service.VnPayQueryClient;
 
 import jakarta.persistence.EntityManager;
 
@@ -54,6 +59,7 @@ class VnPayCheckoutTest {
     @Autowired private VnPaySettings settings;
     @Autowired private EntityManager entityManager;
     @MockitoBean private EmailService emailService;
+    @MockitoBean private VnPayQueryClient queryClient;
 
     @Test
     void onlyTheIpnConfirmsThePaymentAndDuplicateDeliveryDoesNotAddMoney() throws Exception {
@@ -113,7 +119,10 @@ class VnPayCheckoutTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.gatewaySuccessful").value(true))
                 .andExpect(jsonPath("$.orderPaymentStatus").value("PENDING"));
-        mvc.perform(callbackRequest("/api/payment/vnpay-ipn", callback))
+        MockHttpServletRequestBuilder formIpn = post("/api/payment/vnpay-ipn")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED);
+        callback.forEach(formIpn::formField);
+        mvc.perform(formIpn)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.RspCode").value("00"));
         entityManager.flush();
@@ -128,6 +137,60 @@ class VnPayCheckoutTest {
                 .andExpect(jsonPath("$.orderStatus").value("CONFIRMED"))
                 .andExpect(jsonPath("$.paidAmount").value(5000));
         assertThat(productRepository.findById(product.getId()).orElseThrow().getStockQuantity()).isEqualTo(2);
+    }
+
+    @Test
+    void confirmsPreorderThroughServerQueryAndPreventsAnotherPaymentWhileUnverified() throws Exception {
+        User buyer = new User();
+        buyer.setUsername("vnpay-reconcile-test");
+        buyer.setEmail("vnpay-reconcile@example.invalid");
+        buyer.setPassword("{noop}unused");
+        userRepository.save(buyer);
+        String bearer = "Bearer " + jwtTokenProvider.generateTokenFromUsername(buyer.getUsername());
+
+        Product preorder = new Product();
+        preorder.setSku("VNPAY-PREORDER-TEST");
+        preorder.setStockQuantity(2);
+        preorder.setStatus(ProductStatus.PRE_ORDER);
+        preorder.setIsPreorder(true);
+        preorder.setPriceVnd(new BigDecimal("1430800"));
+        productRepository.save(preorder);
+
+        long id = mapper.readTree(mvc.perform(post("/api/orders").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"recipientName":"Test Buyer","phone":"0900000000","address":"Test address",
+                                 "paymentMethod":"VNPAY","paymentOption":"DEPOSIT","items":[{"productId":%d,"quantity":1}]}
+                                """.formatted(preorder.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paymentAmountDue").value(715400))
+                .andReturn().getResponse().getContentAsString()).path("id").asLong();
+        String request = "{\"orderId\":" + id + "}";
+        String reference = mapper.readTree(mvc.perform(post("/api/payment/vnpay/create").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .path("transactionReference").asText();
+
+        when(queryClient.lookup(any())).thenReturn(new VnPayQueryClient.Lookup(false, null));
+        mvc.perform(post("/api/payment/vnpay/create").header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/payment/vnpay/reconcile").contentType(MediaType.APPLICATION_JSON).content(request))
+                .andExpect(status().isUnauthorized());
+
+        when(queryClient.lookup(any())).thenReturn(new VnPayQueryClient.Lookup(true, new PaymentCallbackData(
+                reference, new BigDecimal("715400"), true, "12345", "00", "00", "NCB", null, null)));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(post("/api/payment/vnpay/reconcile").header("Authorization", bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(request))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.orderStatus").value("DEPOSITED"))
+                    .andExpect(jsonPath("$.paymentStatus").value("PARTIALLY_PAID"))
+                    .andExpect(jsonPath("$.paidAmount").value(715400))
+                    .andExpect(jsonPath("$.remainingAmount").value(715400))
+                    .andExpect(jsonPath("$.canRetry").value(false));
+        }
+        assertThat(productRepository.findById(preorder.getId()).orElseThrow().getStockQuantity()).isEqualTo(1);
     }
 
     private MockHttpServletRequestBuilder callbackRequest(String path, Map<String, String> parameters) {

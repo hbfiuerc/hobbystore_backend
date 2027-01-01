@@ -7,10 +7,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.tungnx.hobbystore.service.VnPayService;
+import com.tungnx.hobbystore.service.VnPayReconciliationService;
+import com.tungnx.hobbystore.service.OrderService.OrderPaymentStatus;
 import com.tungnx.hobbystore.service.VnPayService.IpnResponse;
 import com.tungnx.hobbystore.service.VnPayService.PaymentReturnResult;
 import com.tungnx.hobbystore.service.VnPayService.PaymentSession;
@@ -25,9 +28,11 @@ import jakarta.validation.constraints.Size;
 public class PaymentController {
 
     private final VnPayService vnPayService;
+    private final VnPayReconciliationService reconciliation;
 
-    public PaymentController(VnPayService vnPayService) {
+    public PaymentController(VnPayService vnPayService, VnPayReconciliationService reconciliation) {
         this.vnPayService = vnPayService;
+        this.reconciliation = reconciliation;
     }
 
     @GetMapping("/vnpay/availability")
@@ -41,6 +46,7 @@ public class PaymentController {
             HttpServletRequest request) {
         String forwardedFor = request.getHeader("X-Forwarded-For");
         String clientIp = forwardedFor != null ? forwardedFor : request.getRemoteAddr();
+        reconciliation.checkBeforePayment(body.orderId());
         return ResponseEntity.ok(vnPayService.createPaymentSession(
                 body.orderId(), body.orderInfo(), clientIp));
     }
@@ -50,7 +56,7 @@ public class PaymentController {
         return ResponseEntity.ok(vnPayService.verifyReturn(request));
     }
 
-    @GetMapping("/vnpay-ipn")
+    @RequestMapping(path = "/vnpay-ipn", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<IpnResponse> vnpayIpn(HttpServletRequest request) {
         return ResponseEntity.ok(vnPayService.processIpn(request));
     }
@@ -58,6 +64,14 @@ public class PaymentController {
     @GetMapping("/orders/{orderId}/status")
     public ResponseEntity<?> getOrderPaymentStatus(@PathVariable Long orderId) {
         return ResponseEntity.ok(vnPayService.getOrderPaymentStatus(orderId));
+    }
+
+    @PostMapping("/vnpay/reconcile")
+    public OrderPaymentStatus reconcile(@Valid @RequestBody ReconcileRequest body) {
+        return reconciliation.reconcileMyOrder(body.orderId());
+    }
+
+    public record ReconcileRequest(@NotNull Long orderId) {
     }
 
     public record CreatePaymentRequest(

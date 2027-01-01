@@ -29,7 +29,8 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/google", new LimitRule(10, Duration.ofMinutes(1)),
             "/api/auth/send-otp", new LimitRule(5, Duration.ofMinutes(10)),
             "/api/auth/forgot-password", new LimitRule(5, Duration.ofMinutes(10)),
-            "/api/chat", new LimitRule(20, Duration.ofMinutes(1)));
+            "/api/chat", new LimitRule(20, Duration.ofMinutes(1)),
+            "/api/payment/vnpay/reconcile", new LimitRule(10, Duration.ofMinutes(1)));
 
     private final ConcurrentHashMap<RateKey, WindowCounter> counters = new ConcurrentHashMap<>();
 

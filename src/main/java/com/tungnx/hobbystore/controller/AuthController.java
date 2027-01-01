@@ -4,10 +4,12 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.util.StringUtils;
@@ -62,8 +64,7 @@ public class AuthController {
         if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("Email này đã được đăng ký");
         }
-        String otp = otpService.generateOtp(email, OtpPurpose.REGISTRATION);
-        emailService.sendOtpEmail(email, otp);
+        sendOtp(email, OtpPurpose.REGISTRATION, otp -> emailService.sendOtpEmail(email, otp));
         return ResponseEntity.ok("Mã xác thực đã được gửi đến email của bạn");
     }
 
@@ -124,10 +125,9 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<String> forgotPassword(@RequestBody Map<String, String> request) {
         String email = normalizeEmail(request.get("email"));
-        if (userRepository.existsByEmail(email)) {
-            String otp = otpService.generateOtp(email, OtpPurpose.PASSWORD_RESET);
-            emailService.sendPasswordResetOtpEmail(email, otp);
-        }
+        userRepository.findByEmailIgnoreCase(email).ifPresent(user ->
+                sendOtp(email, OtpPurpose.PASSWORD_RESET,
+                        otp -> emailService.sendPasswordResetOtpEmail(user.getEmail(), otp)));
         return ResponseEntity.ok("Nếu email tồn tại, mã xác thực sẽ được gửi đến hộp thư của bạn");
     }
 
@@ -138,6 +138,16 @@ public class AuthController {
         }
         authService.resetPassword(request.getEmail(), request.getNewPassword());
         return ResponseEntity.ok("Đặt lại mật khẩu thành công");
+    }
+
+    private void sendOtp(String email, OtpPurpose purpose, Consumer<String> sendEmail) {
+        String otp = otpService.generateOtp(email, purpose);
+        try {
+            sendEmail.accept(otp);
+        } catch (MailException ex) {
+            otpService.discardUnsentOtp(email, otp, purpose);
+            throw ex;
+        }
     }
 
     private String normalizeEmail(String email) {

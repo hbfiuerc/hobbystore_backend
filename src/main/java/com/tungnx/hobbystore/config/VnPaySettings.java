@@ -1,6 +1,14 @@
 package com.tungnx.hobbystore.config;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.HexFormat;
+import java.util.Locale;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -41,6 +49,22 @@ public class VnPaySettings {
 
     public String hashSecret() {
         return hashSecret;
+    }
+
+    public String sign(String data) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA512");
+            mac.init(new SecretKeySpec(hashSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
+            return HexFormat.of().formatHex(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("Không thể ký dữ liệu VNPay", ex);
+        }
+    }
+
+    public boolean verifies(String data, String signature) {
+        return signature != null && signature.length() == 128 && MessageDigest.isEqual(
+                sign(data).getBytes(StandardCharsets.US_ASCII),
+                signature.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
     }
 
     public static long toGatewayAmount(BigDecimal amount) {

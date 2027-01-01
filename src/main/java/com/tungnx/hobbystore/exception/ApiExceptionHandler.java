@@ -1,12 +1,15 @@
 package com.tungnx.hobbystore.exception;
 
+import java.nio.charset.StandardCharsets;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mail.MailException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -51,6 +54,14 @@ public class ApiExceptionHandler {
         log.warn("AI dependency unavailable: {}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body("Dịch vụ AI đang tạm thời không khả dụng. Vui lòng thử lại sau");
+    }
+
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<String> handleMailUnavailable(MailException ex) {
+        log.warn("Email delivery unavailable ({})", ex.getClass().getSimpleName());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
+                .body("Dịch vụ gửi email đang tạm thời không khả dụng. Vui lòng thử lại sau.");
     }
 
     @ExceptionHandler(Exception.class)

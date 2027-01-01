@@ -30,6 +30,7 @@ import com.tungnx.hobbystore.dto.OrderDetailDTO;
 import com.tungnx.hobbystore.dto.OrderHistoryDTO;
 import com.tungnx.hobbystore.dto.OrderRequest;
 import com.tungnx.hobbystore.dto.PaymentAttemptDTO;
+import com.tungnx.hobbystore.dto.PreorderTrackingDTO;
 import com.tungnx.hobbystore.entity.Cart;
 import com.tungnx.hobbystore.entity.CartItem;
 import com.tungnx.hobbystore.entity.Order;
@@ -143,7 +144,7 @@ public class OrderService {
             int quantity = entry.getValue();
             validatePurchasable(product, quantity);
 
-            boolean preorder = isPreorder(product);
+            boolean preorder = product.acceptsPreorders();
             containsPreorder |= preorder;
             BigDecimal lineTotal = product.getPriceVnd().multiply(BigDecimal.valueOf(quantity));
             totalAmount = totalAmount.add(lineTotal);
@@ -159,6 +160,7 @@ public class OrderService {
             orderItem.setQuantity(quantity);
             orderItem.setPriceAtPurchase(product.getPriceVnd());
             orderItem.setProductNameSnapshot(productName(product));
+            orderItem.setPreorderAtPurchase(preorder);
             order.getItems().add(orderItem);
         }
 
@@ -558,10 +560,6 @@ public class OrderService {
         }
     }
 
-    private boolean isPreorder(Product product) {
-        return Boolean.TRUE.equals(product.getIsPreorder()) || product.getStatus() == ProductStatus.PRE_ORDER;
-    }
-
     private BigDecimal depositPerItem(Product product) {
         BigDecimal deposit = product.getDepositAmount() != null
                 ? product.getDepositAmount()
@@ -672,12 +670,18 @@ public class OrderService {
         dto.setDiscountAmount(order.getDiscountAmount());
         dto.setItems(order.getItems().stream().map(item -> {
             OrderDetailDTO.OrderItemDetailDTO itemDto = new OrderDetailDTO.OrderItemDetailDTO();
+            itemDto.setId(item.getId());
             itemDto.setProductId(orderItemProductId(item));
+            itemDto.setProductSku(item.getProduct() == null ? null : item.getProduct().getSku());
             itemDto.setProductName(displayName.apply(item));
             itemDto.setProductImage(productImage(item.getProduct()));
             itemDto.setQuantity(item.getQuantity());
             itemDto.setPrice(item.getPriceAtPurchase());
             itemDto.setSubTotal(item.getPriceAtPurchase().multiply(BigDecimal.valueOf(item.getQuantity())));
+            itemDto.setPreorder(item.tracksPreorder());
+            if (item.getPreorderBatch() != null) {
+                itemDto.setPreorderBatch(PreorderTrackingDTO.from(item.getPreorderBatch()));
+            }
             return itemDto;
         }).toList());
         return dto;

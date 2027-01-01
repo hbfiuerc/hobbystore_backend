@@ -1,0 +1,79 @@
+name: hobbystore-staging
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: hobbystore
+      MYSQL_USER: hobbystore
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the staging env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the staging env file}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 25
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  backend:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    environment:
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Ho_Chi_Minh
+      DB_URL: jdbc:mysql://db:3306/hobbystore?allowPublicKeyRetrieval=true&sslMode=DISABLED&connectionTimeZone=Asia/Ho_Chi_Minh
+      DB_USERNAME: hobbystore
+      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the staging env file}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the staging env file}
+      FRONTEND_ORIGIN: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in the staging env file}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      RAG_ENABLED: ${RAG_ENABLED:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      QDRANT_URL: http://qdrant:6333
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
+      VNPAY_RETURN_URL: "${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in the staging env file}/payment-result"
+
+  web:
+    build:
+      context: ${FRONTEND_DIR:-../hobbystore-frontend}
+      args:
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      CADDY_SITE_ADDRESS: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN in the staging env file}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  mysql_data:
+  qdrant_data:
+  caddy_data:
+  caddy_config:

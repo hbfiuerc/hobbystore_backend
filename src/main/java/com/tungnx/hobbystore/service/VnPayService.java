@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -17,9 +16,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +41,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @Service
 public class VnPayService {
 
+    private static final Logger log = LoggerFactory.getLogger(VnPayService.class);
     private static final DateTimeFormatter VNPAY_DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final ZoneId VIETNAM_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final long PAYMENT_URL_MINUTES = 15;
@@ -108,7 +107,7 @@ public class VnPayService {
                 orderId, gatewayAmount, transactionReference, orderInfo, clientIp, now, expiresAt);
         String hashData = buildCanonicalQuery(parameters);
         String generatedUrl = paymentUrl + "?" + hashData + "&vnp_SecureHash="
-                + hmacSha512(settings.hashSecret(), hashData);
+                + settings.sign(hashData);
         attempt.setPaymentUrl(generatedUrl);
         paymentAttemptRepository.save(attempt);
         return toSession(attempt);
@@ -149,8 +148,10 @@ public class VnPayService {
             }
             return new IpnResponse("00", "Confirm success");
         } catch (VnPayValidationException ex) {
+            log.warn("VNPay IPN rejected with code {}", ex.responseCode());
             return new IpnResponse(ex.responseCode(), ex.getMessage());
         } catch (RuntimeException ex) {
+            log.error("VNPay IPN processing failed ({})", ex.getClass().getSimpleName());
             return new IpnResponse("99", "Unknown error");
         }
     }
@@ -168,8 +169,7 @@ public class VnPayService {
         if (!StringUtils.hasText(receivedHash)) {
             throw new VnPayValidationException("97", "Invalid checksum");
         }
-        String calculatedHash = hmacSha512(settings.hashSecret(), buildCanonicalQuery(parameters));
-        if (!constantTimeEquals(receivedHash.toLowerCase(), calculatedHash.toLowerCase())) {
+        if (!settings.verifies(buildCanonicalQuery(parameters), receivedHash)) {
             throw new VnPayValidationException("97", "Invalid checksum");
         }
         if (!settings.terminalCode().equals(parameters.get("vnp_TmnCode"))) {
@@ -253,25 +253,6 @@ public class VnPayService {
         return URLEncoder.encode(value, StandardCharsets.US_ASCII);
     }
 
-    private String hmacSha512(String key, String data) {
-        try {
-            Mac hmac = Mac.getInstance("HmacSHA512");
-            hmac.init(new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "HmacSHA512"));
-            byte[] bytes = hmac.doFinal(data.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(bytes.length * 2);
-            for (byte value : bytes) hex.append(String.format("%02x", value & 0xff));
-            return hex.toString();
-        } catch (Exception ex) {
-            throw new IllegalStateException("Không thể ký dữ liệu VNPay", ex);
-        }
-    }
-
-    private boolean constantTimeEquals(String left, String right) {
-        return MessageDigest.isEqual(
-                left.getBytes(StandardCharsets.US_ASCII),
-                right.getBytes(StandardCharsets.US_ASCII));
-    }
-
     private String formatGatewayDate(LocalDateTime time) {
         return time.atZone(ZoneId.systemDefault()).withZoneSameInstant(VIETNAM_ZONE)
                 .format(VNPAY_DATE_FORMAT);
@@ -298,8 +279,7 @@ public class VnPayService {
     }
 
     private String newTransactionReference(Long orderId) {
-        return orderId + "_" + System.currentTimeMillis() + "_"
-                + UUID.randomUUID().toString().substring(0, 8);
+        return "O" + orderId + "R" + UUID.randomUUID().toString().replace("-", "");
     }
 
     private LocalDateTime min(LocalDateTime first, LocalDateTime second) {

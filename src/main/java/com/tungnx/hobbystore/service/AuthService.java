@@ -118,7 +118,7 @@ public class AuthService {
 
     @Transactional
     public void resetPassword(String email, String newPassword) {
-        User user = userRepository.findByEmail(normalizeEmail(email))
+        User user = userRepository.findByEmailIgnoreCase(normalizeEmail(email))
                 .orElseThrow(() -> new BadRequestException("Yêu cầu đặt lại mật khẩu không hợp lệ"));
         user.setPassword(passwordEncoder.encode(newPassword));
     }

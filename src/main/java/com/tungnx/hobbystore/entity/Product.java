@@ -61,6 +61,16 @@ public class Product {
     @Column(name = "expected_release_date")
     private LocalDate expectedReleaseDate;
 
+    public boolean acceptsPreorders() {
+        return Boolean.TRUE.equals(isPreorder) || status == ProductStatus.PRE_ORDER;
+    }
+
+    public boolean availableToOrder() {
+        return !Boolean.TRUE.equals(isDeleted) && stockQuantity != null && stockQuantity > 0
+                && priceVnd != null && priceVnd.signum() >= 0
+                && status != ProductStatus.OUT_OF_STOCK && status != ProductStatus.COMING_SOON;
+    }
+
     // Số tiền cọc tối thiểu
     @Column(name = "deposit_amount")
     private BigDecimal depositAmount;

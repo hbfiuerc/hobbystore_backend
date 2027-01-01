@@ -36,11 +36,15 @@ public class OrderDetailDTO {
 
     @Data
     public static class OrderItemDetailDTO {
+        private Long id;
         private Long productId;
+        private String productSku;
         private String productName;       
         private String productImage;      
         private Integer quantity;
         private BigDecimal price;         
         private BigDecimal subTotal;      
+        private boolean preorder;
+        private PreorderTrackingDTO preorderBatch;
     }
 }

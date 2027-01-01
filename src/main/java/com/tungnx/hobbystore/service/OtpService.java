@@ -35,6 +35,11 @@ public class OtpService {
         return otp;
     }
 
+    public void discardUnsentOtp(String email, String otp, OtpPurpose purpose) {
+        OtpKey key = new OtpKey(normalizeEmail(email), purpose);
+        otpStorage.computeIfPresent(key, (ignored, entry) -> entry.value().equals(otp) ? null : entry);
+    }
+
     public boolean validateOtp(String email, String otp, OtpPurpose purpose) {
         OtpKey key = new OtpKey(normalizeEmail(email), purpose);
         OtpEntry entry = otpStorage.get(key);

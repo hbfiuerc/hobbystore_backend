@@ -35,6 +35,7 @@ public class ProductService {
         map.put("price_jpy", product.getPriceJpy());
         map.put("stock_quantity", product.getStockQuantity());
         map.put("status", product.getStatus());
+        map.put("availableToOrder", product.availableToOrder());
         map.put("releaseDate", product.getReleaseDate());
         map.put("condition_rank", product.getConditionRank());
         map.put("isPreorder", Boolean.TRUE.equals(product.getIsPreorder()));
